@@ -968,6 +968,7 @@ class _TaskFormState extends ConsumerState<TaskFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final canEdit = ref.watch(canEditOrchardProvider);
     final plants = ref.watch(plantsProvider);
     final sections =
         ref.watch(sectionsProvider).valueOrNull?.value ?? <OrchardSection>[];
@@ -1152,7 +1153,7 @@ class _TaskFormState extends ConsumerState<TaskFormScreen> {
               ),
               if (error != null) Text(error!),
               FilledButton(
-                onPressed: busy ? null : save,
+                onPressed: busy || !canEdit ? null : save,
                 child: Text(
                   busy
                       ? 'Saving…'

@@ -129,7 +129,14 @@ class OpenAiOrchardAssistant implements OrchardAssistant {
       'taxonId': nullableString,
       'eventType': {
         'type': ['string', 'null'],
-        'enum': [null, ...ActivityType.values.where((v) => v != ActivityType.photo && v != ActivityType.harvest).map((v) => v.name)],
+        'enum': [
+          null,
+          ...ActivityType.values
+              .where(
+                (v) => v != ActivityType.photo && v != ActivityType.harvest,
+              )
+              .map((v) => v.name),
+        ],
       },
     };
     request.write(

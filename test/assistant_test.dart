@@ -90,7 +90,8 @@ class RecordingClient implements HttpClient {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-void assistantTest(String name, FutureOr<void> Function() body) => test(name, body, timeout: const Timeout(Duration(seconds: 30)));
+void assistantTest(String name, FutureOr<void> Function() body) =>
+    test(name, body, timeout: const Timeout(Duration(seconds: 30)));
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -117,7 +118,7 @@ void main() {
         () => TaskDraft.fromJson({...suggestion(), 'repeat': 'invented'}, {}),
         throwsArgumentError,
       );
-      expect(() => TaskDraft(title: 'x' * 501), throwsFormatException);
+      expect(() => TaskDraft(title: 'x' * 501), throwsArgumentError);
       expect(
         () => AssistantReply.fromJson({
           'message': 'Hi',
