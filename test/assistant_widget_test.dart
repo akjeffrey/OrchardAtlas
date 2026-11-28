@@ -118,8 +118,14 @@ void main() {
         await tester.runAsync(() => repo.watchTaskPlans(repo.place.id).first),
         isEmpty,
       );
+      await tester.scrollUntilVisible(
+        find.text('Review task'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.ensureVisible(find.text('Review task'));
-      await tester.tap(find.text('Review task'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Review task').hitTestable());
       await tester.pumpAndSettle();
       expect(find.text('Prune fruit trees'), findsOneWidget);
       await tester.scrollUntilVisible(
