@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 
 import '../domain/assistant.dart';
+import '../domain/models.dart';
 
 class DeviceAssistantSettings implements AssistantSettingsStore {
   static const channel = MethodChannel('orchard_atlas/assistant');
@@ -126,7 +127,10 @@ class OpenAiOrchardAssistant implements OrchardAssistant {
         'enum': ['none', 'daily', 'weekly', 'monthly', 'yearly'],
       },
       'taxonId': nullableString,
-      'eventType': nullableString,
+      'eventType': {
+        'type': ['string', 'null'],
+        'enum': [null, ...ActivityType.values.where((v) => v != ActivityType.photo && v != ActivityType.harvest).map((v) => v.name)],
+      },
     };
     request.write(
       jsonEncode({

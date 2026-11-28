@@ -1,3 +1,5 @@
+import 'package:orchard_atlas/domain/models.dart';
+import 'package:orchard_atlas/domain/taxonomy.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -50,6 +52,9 @@ class MemoryInbox implements SharedResourceInbox {
   Future<void> dismiss(String id) async => links.removeWhere((l) => l.id == id);
 }
 
+void assistantWidgetTest(String name, Future<void> Function(WidgetTester) body) => testWidgets(name, body, timeout: const Timeout(Duration(seconds: 30)));
+void assistantTest(String name, Future<void> Function() body) => test(name, body, timeout: const Timeout(Duration(seconds: 30)));
+
 void main() {
   Future<LocalTrialRepository> setup() async {
     SharedPreferences.setMockInitialValues({});
@@ -93,7 +98,7 @@ void main() {
     );
   }
 
-  testWidgets(
+  assistantWidgetTest(
     'AI suggestions require review and explicit save; no orchard context is sent by default',
     (tester) async {
       final repo = await setup();
@@ -125,7 +130,7 @@ void main() {
       expect(find.text('Created'), findsOneWidget);
     },
   );
-  testWidgets(
+  assistantWidgetTest(
     'shared link stays queued until its full task form is saved, then retains source offline',
     (tester) async {
       final repo = await setup();
@@ -162,4 +167,21 @@ void main() {
       );
     },
   );
+  assistantTest('orchard snapshot excludes private notes, coordinates, account IDs and credentials', () async {
+    final repo = await setup();
+    final taxon = starterTaxonomy.taxa.last.id;
+    repo.savePlant(ManagedPlant(id: 'test-plant', propertyId: repo.place.id, name: 'Apple by gate', taxonId: taxon, location: Coordinates(42.123456, -71.123456), createdAt: DateTime.now(), notes: 'PRIVATE NOTE DO NOT SEND'));
+    final container = ProviderContainer(overrides: [orchardRepositoryProvider.overrideWithValue(repo), authRepositoryProvider.overrideWithValue(TrialAuthRepository()), placeProvider.overrideWith((ref) async => repo.place), trialModeProvider.overrideWithValue(true)]);
+    addTearDown(container.dispose);
+    final subscription = container.listen(assistantContextProvider, (_, _) {});
+    addTearDown(subscription.close);
+    final snapshot = await container.read(assistantContextProvider.future);
+    expect(snapshot['orchard'], repo.place.name);
+    expect(snapshot['plants'].toString(), contains('Apple by gate'));
+    expect(snapshot.toString(), isNot(contains('PRIVATE NOTE')));
+    expect(snapshot.toString(), isNot(contains('42.123456')));
+    expect(snapshot.containsKey('ownerId'), false);
+    expect(snapshot.containsKey('apiKey'), false);
+  });
+
 }

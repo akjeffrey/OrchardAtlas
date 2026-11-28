@@ -90,9 +90,11 @@ class RecordingClient implements HttpClient {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+void assistantTest(String name, FutureOr<void> Function() body) => test(name, body, timeout: const Timeout(Duration(seconds: 30)));
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  test(
+  assistantTest(
     'AI tasks validate ranges, enums, classification IDs and write limits',
     () {
       final draft = TaskDraft.fromJson(suggestion(taxon: 'apple'), {'apple'});
@@ -125,7 +127,7 @@ void main() {
       );
     },
   );
-  test('reel extraction accepts common providers but rejects unsafe links and keeps source', () {
+  assistantTest('reel extraction accepts common providers but rejects unsafe links and keeps source', () {
     for (final text in [
       'https://www.facebook.com/reel/123',
       'My tip https://pin.it/abcd.',
@@ -143,7 +145,7 @@ void main() {
     expect(SharedResource.fromText('x', 'No link'), isNull);
     expect(SharedResource.fromText('x', 'a' * 10001), isNull);
   });
-  test('OpenAI uses fixed HTTPS, no redirects, no server storage, and parses only validated task drafts', () async {
+  assistantTest('OpenAI uses fixed HTTPS, no redirects, no server storage, and parses only validated task drafts', () async {
     final request = RecordingRequest(
       ResponseBytes(
         jsonEncode({
@@ -188,7 +190,7 @@ void main() {
     expect(sent.toString(), isNot(contains('test-key')));
     expect(client.closed, isTrue);
   });
-  test(
+  assistantTest(
     'API failures do not expose response content or API credentials',
     () async {
       final request = RecordingRequest(
@@ -210,7 +212,7 @@ void main() {
       expect(client.closed, true);
     },
   );
-  test('secure settings are user scoped; inbox is acknowledged separately from reading', () async {
+  assistantTest('secure settings are user scoped; inbox is acknowledged separately from reading', () async {
     final calls = <MethodCall>[];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(DeviceAssistantSettings.channel, (
