@@ -52,7 +52,10 @@ final routerProvider = Provider<GoRouter>((ref) {
     },
     routes: [
       GoRoute(path: '/assistant', builder: (_, _) => const AssistantScreen()),
-      GoRoute(path: '/shared-inbox', builder: (_, _) => const SharedInboxScreen()),
+      GoRoute(
+        path: '/shared-inbox',
+        builder: (_, _) => const SharedInboxScreen(),
+      ),
       GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
       GoRoute(path: '/backup', builder: (_, _) => const BackupScreen()),
       GoRoute(
@@ -250,7 +253,9 @@ class OrchardAtlasApp extends ConsumerWidget {
                 ),
               ),
             ),
-          Expanded(child: SharedInboxGate(child: child ?? const SizedBox.shrink())),
+          Expanded(
+            child: SharedInboxGate(child: child ?? const SizedBox.shrink()),
+          ),
         ],
       ),
     );

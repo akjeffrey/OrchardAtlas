@@ -759,7 +759,13 @@ class _TasksState extends ConsumerState<TasksPane> {
 }
 
 class TaskFormScreen extends ConsumerStatefulWidget {
-  const TaskFormScreen({super.key, this.itemId, this.sectionId, this.cropId, this.draft});
+  const TaskFormScreen({
+    super.key,
+    this.itemId,
+    this.sectionId,
+    this.cropId,
+    this.draft,
+  });
   final String? itemId, sectionId, cropId;
   final TaskDraft? draft;
   @override
@@ -794,7 +800,9 @@ class _TaskFormState extends ConsumerState<TaskFormScreen> {
     if (draft != null) {
       title.text = draft.title;
       notes.text = draft.notes;
-      dueDate = draft.startDate == null ? null : parseCalendarDate(draft.startDate!);
+      dueDate = draft.startDate == null
+          ? null
+          : parseCalendarDate(draft.startDate!);
       endDate = draft.endDate;
       repeat = draft.repeat;
       eventType = draft.eventType;
@@ -812,7 +820,9 @@ class _TaskFormState extends ConsumerState<TaskFormScreen> {
   }
 
   Future<void> save() async {
-    if (busy || !ref.read(canEditOrchardProvider)) return;
+    if (busy || !ref.read(canEditOrchardProvider)) {
+      return;
+    }
     setState(() => busy = true);
     try {
       validateTaskDates(
@@ -828,9 +838,12 @@ class _TaskFormState extends ConsumerState<TaskFormScreen> {
       final place = await ref.read(placeProvider.future);
       final plants = await ref.read(plantsProvider.future);
       final sections = await ref.read(sectionsProvider.future);
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       final repo = ref.read(orchardRepositoryProvider);
-      if (widget.draft != null || target.startsWith('__') ||
+      if (widget.draft != null ||
+          target.startsWith('__') ||
           repeat != RepeatSchedule.none ||
           eventType != null) {
         final crops = await ref.read(cropsProvider.future);
@@ -874,18 +887,22 @@ class _TaskFormState extends ConsumerState<TaskFormScreen> {
           notes: notes.text,
         );
         final existing = await ref.read(tasksProvider.future);
-        if ((await ref.read(placeProvider.future)).id != place.id || !ref.read(canEditOrchardProvider)) {
+        if ((await ref.read(placeProvider.future)).id != place.id ||
+            !ref.read(canEditOrchardProvider)) {
           throw StateError('Orchard access changed. Try again.');
         }
-        await repo.saveTaskDefinition(plan, expandPlans(
-          plans: [plan],
-          existing: existing.value,
-          plants: plants.value,
-          sections: sections.value,
-          crops: crops.value,
-          taxonomy: ref.read(taxonomyProvider),
-          now: DateTime.now(),
-        ));
+        await repo.saveTaskDefinition(
+          plan,
+          expandPlans(
+            plans: [plan],
+            existing: existing.value,
+            plants: plants.value,
+            sections: sections.value,
+            crops: crops.value,
+            taxonomy: ref.read(taxonomyProvider),
+            now: DateTime.now(),
+          ),
+        );
       } else {
         repo.saveTask(
           OrchardTask(
@@ -914,22 +931,38 @@ class _TaskFormState extends ConsumerState<TaskFormScreen> {
       }
       if (widget.draft?.sourceId != null) {
         try {
-          await ref.read(sharedInboxRepositoryProvider).dismiss(widget.draft!.sourceId!);
+          await ref
+              .read(sharedInboxRepositoryProvider)
+              .dismiss(widget.draft!.sourceId!);
           ref.invalidate(sharedInboxProvider);
         } catch (_) {
-          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Task saved; the source link is still in your inbox.')));
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Task saved; the source link is still in your inbox.',
+                ),
+              ),
+            );
+          }
         }
       }
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       if (context.canPop()) {
         context.pop(true);
       } else {
         context.go('/');
       }
     } catch (e) {
-      if (mounted) setState(() => error = '$e');
+      if (mounted) {
+        setState(() => error = '$e');
+      }
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted) {
+        setState(() => busy = false);
+      }
     }
   }
 
