@@ -11,11 +11,14 @@ List<ReleaseNote> recentReleases(String installedVersion) => [
     RegExp(r'\d+\.\d+\.\d+').firstMatch(installedVersion)?.group(0) ??
         installedVersion,
     const [
-      'Edit repeating task start dates while preserving current completion history.',
-      'Change Group / Type / Variety targets and include or exclude individual plants.',
-      'Delete entire tasks, stop future repeats and retain completed plant activities.',
+      'AI Assistant with secure OpenAI settings, orchard/seed tray context and reviewed task suggestions.',
+      'Android shared reel/link inbox with full task editing and retained source links.',
     ],
   ),
+  const ReleaseNote('0.104.0', [
+    'Edit repeating task dates and plant targets while preserving completed activities.',
+    'Delete entire tasks and stop future repeats.',
+  ]),
   const ReleaseNote('0.97.0', [
     'Search Google Images from Custom icons and import saved images.',
   ]),

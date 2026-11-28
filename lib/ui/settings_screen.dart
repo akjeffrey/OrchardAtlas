@@ -1,3 +1,4 @@
+import 'assistant_settings_screen.dart';
 import 'task_calendar_screen.dart';
 
 import 'package:flutter/material.dart';
@@ -19,6 +20,7 @@ class SettingsScreen extends StatelessWidget {
     appBar: AppBar(title: const Text('Settings')),
     body: ListView(
       children: [
+        ListTile(leading: const Icon(Icons.auto_awesome), title: const Text('AI integration'), subtitle: const Text('Connect OpenAI / GPT securely'), onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const AssistantSettingsScreen()))),
         ListTile(
           leading: const Icon(Icons.event),
           title: const Text('Task calendar sync'),

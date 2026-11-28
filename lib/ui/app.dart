@@ -1,3 +1,6 @@
+import '../domain/assistant.dart';
+import 'assistant_screen.dart';
+import 'shared_inbox_screen.dart';
 import '../application/task_calendar.dart';
 
 import 'package:flutter/material.dart';
@@ -48,6 +51,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
+      GoRoute(path: '/assistant', builder: (_, _) => const AssistantScreen()),
+      GoRoute(path: '/shared-inbox', builder: (_, _) => const SharedInboxScreen()),
       GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
       GoRoute(path: '/backup', builder: (_, _) => const BackupScreen()),
       GoRoute(
@@ -144,6 +149,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/tasks/new',
         builder: (_, state) => TaskFormScreen(
+          draft: state.extra is TaskDraft ? state.extra as TaskDraft : null,
           itemId: state.extra is String ? state.extra as String : null,
           sectionId: state.extra is TaskTarget
               ? (state.extra as TaskTarget).sectionId
@@ -244,7 +250,7 @@ class OrchardAtlasApp extends ConsumerWidget {
                 ),
               ),
             ),
-          Expanded(child: child ?? const SizedBox.shrink()),
+          Expanded(child: SharedInboxGate(child: child ?? const SizedBox.shrink())),
         ],
       ),
     );

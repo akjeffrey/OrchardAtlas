@@ -1,0 +1,29 @@
+# AI Assistant and shared reels (#83, #84)
+
+The scrollable main menu has AI Assistant to the right of Seed Starter. Settings → AI integration connects OpenAI/GPT using a personal OpenAI API key and a model supporting the Responses API with structured JSON output (default `gpt-4.1-mini`). Other providers have an interface boundary but are not offered yet. ChatGPT subscriptions and login sessions do not provide API credits. Create a key in the OpenAI API dashboard, enable API billing, and set project spending limits. No developer-owned key is bundled with the APK or required in GitHub secrets.
+
+## Suggestions and monitoring
+
+Ask a question, or select an orchard-care or seed-tray review prompt. Context inclusion is an explicit, initially off switch. When enabled, a bounded snapshot of the selected orchard's plant names/classification/status/dates, task titles/status/dates, recent loaded activity types/dates, and seed-tray cell planting/transplant dates is sent to OpenAI. The snapshot includes counts and truncation information. Coordinates, photos, owner identifiers, API keys and private notes are excluded. Written question/caption content is sent as entered. OpenAI's own API data policies still apply; requests set `store: false`.
+
+Monitoring means an on-demand review of saved observations; it is not a background sensor, diagnosis service or automated recurring job. The assistant has no direct mutation tools. It returns text and at most five validated task drafts. Review task opens the ordinary task form, including targets/classifications, dates/ranges, repeat schedules, activity links, reminders and notes. Only Save writes through repository interfaces. A cancelled form changes nothing. Responses are scoped to the orchard/user that requested them and rejected if either changes during the request. AI replies are held in memory; created tasks persist offline and in the existing Drive backups. Without internet, AI calls report an error while local app features continue working.
+
+## Sharing reels and posts
+
+Android's Share → OrchardAtlas accepts text/plain and text/html links from Facebook, Pinterest, Instagram and other apps that expose a textual URL. It does not depend on a specific provider URL pattern. Cold launches and resumes preserve incoming links in a durable local inbox; the next authenticated app view asks what to do with new items. The AI page also opens Shared links inbox, which supports pasting links on Android and iOS. iOS does not yet register an OS share extension; use paste there.
+
+Choose Create task to review the complete standard task form, Ask AI to draft ideas from the supplied caption/notes, or dismiss with confirmation. Saved tasks retain the source URL in their editable notes. The inbox item is acknowledged only after local task persistence; cancelling retains it. If acknowledgement fails, the saved task remains and the inbox can be dismissed manually. A source shared to several tasks can be reused manually. Links are local to the phone and unassigned to an orchard until reviewed; the page names the selected destination orchard. Up to 50 pending items are retained, exact duplicate pending text is deduplicated, and full/invalid shares display a failure message rather than discarding older links.
+
+Reel videos, authenticated posts and transcripts are not fetched or downloaded. A URL alone is not enough for AI to know its contents: provide the caption, steps or your own notes. No social-media credentials are requested. Content and link captions are treated as untrusted input; suggestions cannot execute instructions or silently save data. Only HTTP/HTTPS links without embedded credentials are accepted by the app. API calls use a fixed OpenAI HTTPS host with redirects disabled; no API credential is sent to a shared-link host.
+
+## Credential and storage boundaries
+
+Android encrypts per-user settings with AES-GCM using a non-exportable Android Keystore key. Ciphertext and the pending inbox are atomic files in `noBackupFilesDir`. iOS settings use Keychain with `WhenUnlockedThisDeviceOnly`; the pasted-link inbox uses protected files excluded from OS backups. No keys are stored in SharedPreferences, Firestore, source control, logs or orchard/Drive backups. Disconnect removes the current account's credential. Re-enter credentials on another phone after restoring orchard data. iOS Keychain retention follows platform behavior and may outlive uninstall; use Disconnect before handing over a phone.
+
+The assistant provider, settings store and incoming-link inbox are interfaces. Native code handles Keystore/Keychain and Android share intents; the data layer owns HTTPS and parsing; the application layer builds orchard snapshots; widgets review and submit normal task drafts. A fixed output schema and domain validation enforce date ranges, known taxonomy IDs, supported repeats/activities and size limits. API errors expose status guidance without response bodies or keys. Calls have timeouts and response-size bounds.
+
+## Validation and device checks
+
+Automated tests cover draft and link validation, secure-store channel/account mapping, fixed-host/no-redirect API requests, error redaction, explicit task review/save, offline persistence, and inbox acknowledgement after saving. CI runs formatting, analysis, the full Flutter/security suites, native Android/iOS compiles, and signed APK identity verification.
+
+On an Android phone, share a Facebook/Pinterest link with the app closed and again while open; cancel a task and reopen the inbox; save a task with dates/reminders and check its source after restart. Configure an API key, test a normal question with context off/on, inspect the spending dashboard, and disconnect. Third-party share payloads and a real billed API response require these device/account checks; compilation and mocked tests do not establish them.
