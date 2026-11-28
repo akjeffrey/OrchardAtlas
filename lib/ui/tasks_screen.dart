@@ -1,3 +1,5 @@
+import '../domain/assistant.dart';
+import '../application/assistant.dart';
 import '../domain/extensions.dart';
 import 'task_schedule_fields.dart';
 import 'orchard_theme.dart';
@@ -757,8 +759,15 @@ class _TasksState extends ConsumerState<TasksPane> {
 }
 
 class TaskFormScreen extends ConsumerStatefulWidget {
-  const TaskFormScreen({super.key, this.itemId, this.sectionId, this.cropId});
+  const TaskFormScreen({
+    super.key,
+    this.itemId,
+    this.sectionId,
+    this.cropId,
+    this.draft,
+  });
   final String? itemId, sectionId, cropId;
+  final TaskDraft? draft;
   @override
   ConsumerState<TaskFormScreen> createState() => _TaskFormState();
 }
@@ -787,6 +796,19 @@ class _TaskFormState extends ConsumerState<TaskFormScreen> {
             : widget.cropId != null
             ? 'crop:${widget.cropId}'
             : '');
+    final draft = widget.draft;
+    if (draft != null) {
+      title.text = draft.title;
+      notes.text = draft.notes;
+      dueDate = draft.startDate == null
+          ? null
+          : parseCalendarDate(draft.startDate!);
+      endDate = draft.endDate;
+      repeat = draft.repeat;
+      eventType = draft.eventType;
+      scopeTaxon = draft.taxonId ?? '';
+      if (scopeTaxon.isNotEmpty) target = '__group__';
+    }
   }
 
   @override
@@ -798,7 +820,9 @@ class _TaskFormState extends ConsumerState<TaskFormScreen> {
   }
 
   Future<void> save() async {
-    if (busy) return;
+    if (busy || !ref.read(canEditOrchardProvider)) {
+      return;
+    }
     setState(() => busy = true);
     try {
       validateTaskDates(
@@ -814,9 +838,12 @@ class _TaskFormState extends ConsumerState<TaskFormScreen> {
       final place = await ref.read(placeProvider.future);
       final plants = await ref.read(plantsProvider.future);
       final sections = await ref.read(sectionsProvider.future);
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       final repo = ref.read(orchardRepositoryProvider);
-      if (target.startsWith('__') ||
+      if (widget.draft != null ||
+          target.startsWith('__') ||
           repeat != RepeatSchedule.none ||
           eventType != null) {
         final crops = await ref.read(cropsProvider.future);
@@ -859,19 +886,23 @@ class _TaskFormState extends ConsumerState<TaskFormScreen> {
               : null,
           notes: notes.text,
         );
-        repo.saveTaskPlan(plan);
         final existing = await ref.read(tasksProvider.future);
-        for (final task in expandPlans(
-          plans: [plan],
-          existing: existing.value,
-          plants: plants.value,
-          sections: sections.value,
-          crops: crops.value,
-          taxonomy: ref.read(taxonomyProvider),
-          now: DateTime.now(),
-        )) {
-          repo.saveTask(task);
+        if ((await ref.read(placeProvider.future)).id != place.id ||
+            !ref.read(canEditOrchardProvider)) {
+          throw StateError('Orchard access changed. Try again.');
         }
+        await repo.saveTaskDefinition(
+          plan,
+          expandPlans(
+            plans: [plan],
+            existing: existing.value,
+            plants: plants.value,
+            sections: sections.value,
+            crops: crops.value,
+            taxonomy: ref.read(taxonomyProvider),
+            now: DateTime.now(),
+          ),
+        );
       } else {
         repo.saveTask(
           OrchardTask(
@@ -898,21 +929,46 @@ class _TaskFormState extends ConsumerState<TaskFormScreen> {
           {'offsets': offsets},
         );
       }
-      if (!mounted) return;
+      if (widget.draft?.sourceId != null) {
+        try {
+          await ref
+              .read(sharedInboxRepositoryProvider)
+              .dismiss(widget.draft!.sourceId!);
+          ref.invalidate(sharedInboxProvider);
+        } catch (_) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Task saved; the source link is still in your inbox.',
+                ),
+              ),
+            );
+          }
+        }
+      }
+      if (!mounted) {
+        return;
+      }
       if (context.canPop()) {
-        context.pop();
+        context.pop(true);
       } else {
         context.go('/');
       }
     } catch (e) {
-      if (mounted) setState(() => error = '$e');
+      if (mounted) {
+        setState(() => error = '$e');
+      }
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted) {
+        setState(() => busy = false);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final canEdit = ref.watch(canEditOrchardProvider);
     final plants = ref.watch(plantsProvider);
     final sections =
         ref.watch(sectionsProvider).valueOrNull?.value ?? <OrchardSection>[];
@@ -1097,7 +1153,7 @@ class _TaskFormState extends ConsumerState<TaskFormScreen> {
               ),
               if (error != null) Text(error!),
               FilledButton(
-                onPressed: busy ? null : save,
+                onPressed: busy || !canEdit ? null : save,
                 child: Text(
                   busy
                       ? 'Saving…'

@@ -12,6 +12,16 @@ import android.view.WindowInsetsController
 import java.util.Locale
 
 class MainActivity : FlutterActivity() {
+    private val assistantChannel by lazy { AssistantChannel(this) }
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        super.onCreate(savedInstanceState)
+        assistantChannel.capture(intent)
+    }
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        assistantChannel.capture(intent)
+    }
     private lateinit var photoChannel: PhotoChannel
     private lateinit var reminderChannel: ReminderChannel
     private lateinit var taskCalendarChannel: TaskCalendarChannel
@@ -54,6 +64,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "orchard_atlas/assistant").setMethodCallHandler { call, result -> assistantChannel.handle(call, result) }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "orchard_atlas/share").setMethodCallHandler { call, result ->
             if(call.method != "shareText") { result.notImplemented() }
             else {

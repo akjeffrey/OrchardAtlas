@@ -1,3 +1,4 @@
+import Security
 import Flutter
 import UIKit
 import UserNotifications
@@ -9,6 +10,7 @@ import UniformTypeIdentifiers
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+  private let assistantStorage = OrchardAssistantStorage()
   private let taskCalendar = OrchardTaskCalendar()
   private let geocoder = CLGeocoder()
   private let photoPicker = OrchardPhotoPicker()
@@ -29,6 +31,10 @@ import UniformTypeIdentifiers
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "OrchardMapServices")!
+    let assistantChannel = FlutterMethodChannel(name: "orchard_atlas/assistant", binaryMessenger: registrar.messenger())
+    assistantChannel.setMethodCallHandler { [weak self] call, result in
+      self?.assistantStorage.handle(call, result: result)
+    }
     let shareChannel = FlutterMethodChannel(name: "orchard_atlas/share", binaryMessenger: registrar.messenger())
     shareChannel.setMethodCallHandler { call, result in
       guard call.method == "shareText" else { result(FlutterMethodNotImplemented); return }
@@ -332,5 +338,67 @@ private final class OrchardTaskCalendar {
       try store.save(target, span: .thisEvent, commit: true)
       saved[id] = target.eventIdentifier; defaults.set(saved, forKey: key)
     }
+  }
+}
+
+
+/// Personal credentials are never included in the JSON orchard/Drive archive.
+private final class OrchardAssistantStorage {
+  private func query(_ user: String) -> [String: Any] {
+    return [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "OrchardAtlas.OpenAI.v1", kSecAttrAccount as String: user]
+  }
+  private func inboxURL() throws -> URL {
+    var folder = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appendingPathComponent("AssistantInbox", isDirectory: true)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    var values = URLResourceValues(); values.isExcludedFromBackup = true; try folder.setResourceValues(values)
+    return folder.appendingPathComponent("links.json")
+  }
+  private func rows() throws -> [[String: String]] {
+    let url = try inboxURL()
+    if !FileManager.default.fileExists(atPath: url.path) { return [] }
+    return try JSONDecoder().decode([[String: String]].self, from: Data(contentsOf: url))
+  }
+  private func write(_ rows: [[String: String]]) throws {
+    try JSONEncoder().encode(rows).write(to: inboxURL(), options: [.atomic, .completeFileProtection])
+  }
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    do {
+      let args = call.arguments as? [String: Any] ?? [:]
+      switch call.method {
+      case "loadSettings":
+        guard let user = args["userId"] as? String, !user.isEmpty else { throw NSError(domain: "assistant", code: 1) }
+        var q = query(user); q[kSecReturnData as String] = true; q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var value: CFTypeRef?
+        let status = SecItemCopyMatching(q as CFDictionary, &value)
+        if status == errSecItemNotFound { result(nil); return }
+        guard status == errSecSuccess, let data = value as? Data else { throw NSError(domain: "assistant", code: Int(status)) }
+        result(try JSONSerialization.jsonObject(with: data))
+      case "saveSettings":
+        guard let user = args["userId"] as? String, !user.isEmpty, let key = args["apiKey"] as? String, !key.isEmpty, key.count <= 1000, let model = args["model"] as? String, !model.isEmpty, model.count <= 100 else { throw NSError(domain: "assistant", code: 2) }
+        let data = try JSONSerialization.data(withJSONObject: ["apiKey": key, "model": model])
+        let q = query(user)
+        var status = SecItemUpdate(q as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        if status == errSecItemNotFound {
+          var add = q; add[kSecValueData as String] = data; add[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+          status = SecItemAdd(add as CFDictionary, nil)
+        }
+        guard status == errSecSuccess else { throw NSError(domain: "assistant", code: Int(status)) }; result(nil)
+      case "clearSettings":
+        guard let user = args["userId"] as? String else { throw NSError(domain: "assistant", code: 3) }
+        let status = SecItemDelete(query(user) as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else { throw NSError(domain: "assistant", code: Int(status)) }; result(nil)
+      case "readInbox": result(try rows())
+      case "addLink":
+        guard let text = args["text"] as? String, text.count <= 10000, text.range(of: "https?://", options: [.regularExpression, .caseInsensitive]) != nil else { throw NSError(domain: "assistant", code: 4) }
+        var data = try rows()
+        if !data.contains(where: { $0["text"] == text }) {
+          guard data.count < 50 else { throw NSError(domain: "assistant", code: 5) }
+          data.append(["id": UUID().uuidString.lowercased(), "text": text]); try write(data)
+        }; result(nil)
+      case "dismissLink":
+        let id = args["id"] as? String; try write(rows().filter { $0["id"] != id }); result(nil)
+      default: result(FlutterMethodNotImplemented)
+      }
+    } catch { result(FlutterError(code: "assistant_storage", message: "Could not access secure settings or shared links", details: nil)) }
   }
 }

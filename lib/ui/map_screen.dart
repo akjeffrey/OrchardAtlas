@@ -1,3 +1,5 @@
+import 'assistant_screen.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -144,7 +146,7 @@ class _MapState extends ConsumerState<MapScreen>
         );
       }
     }
-    tabs = TabController(length: 4, vsync: this)
+    tabs = TabController(length: 5, vsync: this)
       ..addListener(() {
         if (tabs.index != 0) controller = null;
         if (mounted) setState(() {});
@@ -581,10 +583,11 @@ class _MapState extends ConsumerState<MapScreen>
                     Tab(text: 'Plants'),
                     Tab(text: 'Tasks'),
                     Tab(text: 'Seed Starter'),
+                    Tab(text: 'AI Assistant'),
                   ],
                 ),
         ),
-        floatingActionButton: drawing != null
+        floatingActionButton: drawing != null || tabs.index == 4
             ? null
             : FloatingActionButton.extended(
                 onPressed: place.hasValue && !ref.watch(viewOnlyOrchardProvider)
@@ -603,7 +606,9 @@ class _MapState extends ConsumerState<MapScreen>
                       : 'Add Plant',
                 ),
               ),
-        body: tabs.index == 3
+        body: tabs.index == 4
+            ? const AssistantPane()
+            : tabs.index == 3
             ? const SeedStarterPane()
             : tabs.index == 2
             ? const TasksPane()

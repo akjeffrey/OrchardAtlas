@@ -4,6 +4,9 @@ GitHub issues are the source of truth for outstanding work: [open tickets](https
 
 ## Newly requested features
 
+- [x] [#83](https://github.com/akjeffrey/OrchardAtlas/issues/83) **AI Assistant:** secure OpenAI settings, optional orchard/seed-tray context, on-demand suggestions and reviewed task drafts. See [setup and behavior](ai-assistant-and-shared-links.md).
+- [x] [#84](https://github.com/akjeffrey/OrchardAtlas/issues/84) **Shared reels and links:** Android share inbox, manual paste, task drafts with source links and caption-based AI review; no video downloading/transcription.
+
 - [x] [#77](https://github.com/akjeffrey/OrchardAtlas/issues/77) **Edit start dates:** task editing supports repeating start dates and optional valid ranges while retaining completed occurrence history.
 - [x] [#78](https://github.com/akjeffrey/OrchardAtlas/issues/78) **Delete entire tasks:** stop the definition and all future repeats, remove open work/reminders/calendar exports, retain completed activities.
 - [x] [#79](https://github.com/akjeffrey/OrchardAtlas/issues/79) **Edit plant targets:** change Group → Type → Variety criteria and persistent individual inclusions/exclusions, with per-plant completion and offline backups.
