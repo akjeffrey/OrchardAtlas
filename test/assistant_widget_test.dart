@@ -114,7 +114,10 @@ void main() {
       await tester.tap(find.text('Ask assistant'));
       await tester.pumpAndSettle();
       expect(ai.context!.containsKey('plants'), false);
-      expect(await tester.runAsync(() => repo.watchTaskPlans(repo.place.id).first), isEmpty);
+      expect(
+        await tester.runAsync(() => repo.watchTaskPlans(repo.place.id).first),
+        isEmpty,
+      );
       await tester.ensureVisible(find.text('Review task'));
       await tester.tap(find.text('Review task'));
       await tester.pumpAndSettle();
@@ -128,10 +131,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Save task').hitTestable());
       await tester.pumpAndSettle();
-      final saved = await tester.runAsync(() => repo.watchTaskPlans(repo.place.id).first);
+      final saved = await tester.runAsync(
+        () => repo.watchTaskPlans(repo.place.id).first,
+      );
       expect(saved!.single.repeat, RepeatSchedule.yearly);
-      expect(saved!.single.dueDate, '2026-12-01');
-      expect(saved!.single.endDate, '2026-12-03');
+      expect(saved.single.dueDate, '2026-12-01');
+      expect(saved.single.endDate, '2026-12-03');
       expect(find.text('Created'), findsOneWidget);
     },
   );
@@ -161,17 +166,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(inbox.links, isEmpty);
       await tester.runAsync(() async {
-      final reopened = LocalTrialRepository.open(
-        await SharedPreferences.getInstance(),
-      );
-      expect(
-        (await reopened.watchTaskPlans(repo.place.id).first).single.notes,
-        contains('https://pin.it/tree'),
-      );
-      expect(
-        (await reopened.watchTasks(repo.place.id).first).value.single.title,
-        'Try pruning technique',
-      );
+        final reopened = LocalTrialRepository.open(
+          await SharedPreferences.getInstance(),
+        );
+        expect(
+          (await reopened.watchTaskPlans(repo.place.id).first).single.notes,
+          contains('https://pin.it/tree'),
+        );
+        expect(
+          (await reopened.watchTasks(repo.place.id).first).value.single.title,
+          'Try pruning technique',
+        );
       });
     },
   );
