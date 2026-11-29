@@ -12,6 +12,7 @@ import android.view.WindowInsetsController
 import java.util.Locale
 
 class MainActivity : FlutterActivity() {
+    private val taskMediaChannel by lazy { TaskMediaChannel(this) }
     private val assistantChannel by lazy { AssistantChannel(this) }
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,6 +65,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "orchard_atlas/task_media").setMethodCallHandler { call, result -> taskMediaChannel.handle(call, result) }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "orchard_atlas/assistant").setMethodCallHandler { call, result -> assistantChannel.handle(call, result) }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "orchard_atlas/share").setMethodCallHandler { call, result ->
             if(call.method != "shareText") { result.notImplemented() }

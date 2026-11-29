@@ -1,3 +1,5 @@
+import '../domain/task_projects.dart';
+import 'task_project_widgets.dart';
 import '../domain/assistant.dart';
 import '../application/assistant.dart';
 import '../domain/extensions.dart';
@@ -114,9 +116,9 @@ class TaskMemberTile extends ConsumerWidget {
             ),
         ],
       ),
-      subtitle: Text(
+      subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [LinkedTaskText(
         '${showTitle ? '$target · ' : ''}${task.dueDate ?? 'No start date'}${task.endDate == null ? '' : ' – ${task.endDate}'} · ${task.status.name}${task.completedOn == null ? '' : ' · completed ${task.completedOn}'}${task.notes.isEmpty ? '' : '\n${task.notes}'}',
-      ),
+      ), if (showTitle && linkedPlan == null && task.groupId == null) TaskProjectAction(task.id)]),
       onTap: plant != null
           ? () => context.push('/plants/${plant.id}')
           : section != null
@@ -124,7 +126,7 @@ class TaskMemberTile extends ConsumerWidget {
           : crop != null
           ? () => context.push('/crops/${crop.id}')
           : null,
-      leading: Tooltip(
+      leading: Row(mainAxisSize: MainAxisSize.min, children: [if (showTitle) TaskImage(linkedPlan?.id ?? task.groupId ?? task.id), Tooltip(
         message: task.status == TaskStatus.completed
             ? 'Mark task incomplete'
             : 'Mark task complete',
@@ -136,7 +138,7 @@ class TaskMemberTile extends ConsumerWidget {
                 )
               : null,
         ),
-      ),
+      )]),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -336,6 +338,8 @@ class _TaskGroupState extends ConsumerState<TaskGroupScreen> {
                         ),
                     ],
                   ),
+                  Row(children: [TaskImage(widget.id, size: 56), TaskProjectAction(widget.id)]),
+                  if ((plan?.notes ?? all.firstOrNull?.notes ?? '').isNotEmpty) LinkedTaskText(plan?.notes ?? all.first.notes),
                   Text(groupProgress(members)),
                   Text(
                     plan == null
@@ -720,6 +724,8 @@ class _TasksState extends ConsumerState<TasksPane> {
                               children: [
                                 for (final plan in emptyPlans)
                                   ListTile(
+                                    leading: TaskImage(plan.id),
+                                    trailing: TaskProjectAction(plan.id),
                                     title: Text(plan.title),
                                     subtitle: const Text(
                                       'No matching targets yet · task saved',
@@ -731,15 +737,15 @@ class _TasksState extends ConsumerState<TasksPane> {
                                   if (groupKey(task) != null &&
                                       widget.itemId == null)
                                     ListTile(
-                                      leading: const Icon(Icons.checklist),
+                                      leading: TaskImage(groupKey(task)!),
                                       title: Text(
                                         lookup.forTask(task)?.title ??
                                             task.title,
                                       ),
-                                      subtitle: Text(
-                                        '${scopeLabel(task)}\n${groupProgress(groupMembers(task))}',
+                                      subtitle: LinkedTaskText(
+                                        '${scopeLabel(task)}\n${groupProgress(groupMembers(task))}\n${lookup.forTask(task)?.notes ?? task.notes}',
                                       ),
-                                      trailing: const Icon(Icons.chevron_right),
+                                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [TaskProjectAction(groupKey(task)!), const Icon(Icons.chevron_right)]),
                                       onTap: () => context.push(
                                         '/task-groups/${groupKey(task)}',
                                       ),
@@ -765,9 +771,11 @@ class TaskFormScreen extends ConsumerStatefulWidget {
     this.sectionId,
     this.cropId,
     this.draft,
+    this.initialProject = false,
   });
   final String? itemId, sectionId, cropId;
   final TaskDraft? draft;
+  final bool initialProject;
   @override
   ConsumerState<TaskFormScreen> createState() => _TaskFormState();
 }
@@ -782,6 +790,7 @@ class _TaskFormState extends ConsumerState<TaskFormScreen> {
   final taskId = const Uuid().v4();
   String? error;
   bool busy = false;
+  late TaskAppearance appearance;
   RepeatSchedule repeat = RepeatSchedule.none;
   ActivityType? eventType;
   HarvestUnit eventUnit = HarvestUnit.kg;
@@ -789,6 +798,7 @@ class _TaskFormState extends ConsumerState<TaskFormScreen> {
   @override
   void initState() {
     super.initState();
+    appearance = TaskAppearance(isProject: widget.initialProject);
     target =
         widget.itemId ??
         (widget.sectionId != null
@@ -842,6 +852,11 @@ class _TaskFormState extends ConsumerState<TaskFormScreen> {
         return;
       }
       final repo = ref.read(orchardRepositoryProvider);
+      requiredText(title.text, 'Task title');
+      if (appearance.isProject || appearance.image != null) {
+        if ((await ref.read(placeProvider.future)).id != place.id || !ref.read(canEditOrchardProvider)) {throw StateError('Orchard access changed. Try again.');}
+        await ref.read(orchardRecordsProvider).putRecord(place.id, RecordKind.taskAppearance, taskId, appearance.toMap());
+      }
       if (widget.draft != null ||
           target.startsWith('__') ||
           repeat != RepeatSchedule.none ||
@@ -1151,6 +1166,7 @@ class _TaskFormState extends ConsumerState<TaskFormScreen> {
                 maxLength: 10000,
                 decoration: const InputDecoration(labelText: 'Task notes'),
               ),
+              TaskAppearanceFields(value: appearance, sourceText: () => notes.text, enabled: !busy && canEdit, onChanged: (v) => setState(() => appearance = v)),
               if (error != null) Text(error!),
               FilledButton(
                 onPressed: busy || !canEdit ? null : save,

@@ -288,6 +288,14 @@ service cloud.firestore {
             && date(request.resource.data.date)));
         allow delete: if writer(propertyId);
       }
+      match /taskAppearance/{taskId} {
+        allow read: if reader(propertyId);
+        allow create, update: if writer(propertyId) && uuid(taskId)
+          && request.resource.data.keys().hasOnly(['id','isProject','image'])
+          && request.resource.data.id==taskId && request.resource.data.isProject is bool
+          && (!('image' in request.resource.data) || (request.resource.data.image is string && request.resource.data.image.size()<=43692));
+        allow delete: if writer(propertyId);
+      }
       match /reminder/{reminderId} {
         allow read: if reader(propertyId);
         allow create, update: if writer(propertyId) && uuid(reminderId)

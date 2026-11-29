@@ -596,3 +596,17 @@ test('definition and members can be saved together; completed membership stays f
   await assertFails(updateDoc(doc(store,taskPath),{membershipExcluded:true}));
   await assertFails(updateDoc(doc(store,taskPath),{occurrenceOn:item}));
 });
+
+test('task project appearance respects orchard roles, supported fields and image bounds', async () => {
+  const path = `${propertyPath}/taskAppearance/${event}`;
+  const value = {id:event,isProject:true,image:'a'.repeat(100)};
+  await assertSucceeds(setDoc(doc(db('alice'),path),value));
+  await assertSucceeds(getDoc(doc(db('alice'),path)));
+  await assertFails(setDoc(doc(db('bob'),path),value));
+  await assertFails(getDoc(doc(db('bob'),path)));
+  await assertFails(updateDoc(doc(db('alice'),path),{image:'a'.repeat(43693)}));
+  await assertFails(updateDoc(doc(db('alice'),path),{isProject:'yes'}));
+  await assertFails(updateDoc(doc(db('alice'),path),{url:'https://example.com/hidden'}));
+  await assertSucceeds(updateDoc(doc(db('alice'),path),{isProject:false}));
+  await assertSucceeds(deleteDoc(doc(db('alice'),path)));
+});
