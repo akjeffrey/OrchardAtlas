@@ -126,24 +126,47 @@ void main() {
       expect(find.text('Build trellis'), findsOneWidget);
     },
   );
-  separationTest('standalone projects can complete and reopen entirely within Projects', (tester) async {
-    final repo = await setup();
-    repo.saveTask(OrchardTask(id: 'task', propertyId: repo.place.id, title: 'Build trellis', createdAt: DateTime.now()));
-    await repo.putRecord(repo.place.id, RecordKind.taskAppearance, 'task', TaskAppearance(isProject: true).toMap());
-    await tester.pumpWidget(wrap(repo, const ProjectsPane())); await tester.pumpAndSettle();
-    await tester.tap(find.text('Build trellis')); await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Mark task complete')); await tester.pumpAndSettle();
-    expect(repo.tasks.single.status, TaskStatus.completed);
-    await tester.pageBack(); await tester.pumpAndSettle();
-    expect(find.text('Build trellis'), findsNothing);
-    await tester.tap(find.text('Completed projects')); await tester.pumpAndSettle();
-    await tester.tap(find.text('Build trellis')); await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Mark task incomplete')); await tester.pumpAndSettle();
-    expect(repo.tasks.single.status, TaskStatus.open);
-    await tester.pageBack(); await tester.pumpAndSettle();
-    expect(find.text('Build trellis'), findsNothing);
-    await tester.pageBack(); await tester.pumpAndSettle();
-    expect(find.text('Build trellis'), findsOneWidget);
-  });
-
+  separationTest(
+    'standalone projects can complete and reopen entirely within Projects',
+    (tester) async {
+      final repo = await setup();
+      repo.saveTask(
+        OrchardTask(
+          id: 'task',
+          propertyId: repo.place.id,
+          title: 'Build trellis',
+          createdAt: DateTime.now(),
+        ),
+      );
+      await repo.putRecord(
+        repo.place.id,
+        RecordKind.taskAppearance,
+        'task',
+        TaskAppearance(isProject: true).toMap(),
+      );
+      await tester.pumpWidget(wrap(repo, const ProjectsPane()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Build trellis'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Mark task complete'));
+      await tester.pumpAndSettle();
+      expect(repo.tasks.single.status, TaskStatus.completed);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Build trellis'), findsNothing);
+      await tester.tap(find.text('Completed projects'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Build trellis'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Mark task incomplete'));
+      await tester.pumpAndSettle();
+      expect(repo.tasks.single.status, TaskStatus.open);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Build trellis'), findsNothing);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Build trellis'), findsOneWidget);
+    },
+  );
 }

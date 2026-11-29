@@ -100,7 +100,8 @@ class ProjectsPane extends ConsumerWidget {
                             Navigator.push(
                               context,
                               MaterialPageRoute<void>(
-                                builder: (_) => StandaloneProjectScreen(entry.id),
+                                builder: (_) =>
+                                    StandaloneProjectScreen(entry.id),
                               ),
                             );
                           }
@@ -170,7 +171,6 @@ class CompletedProjectsScreen extends StatelessWidget {
   );
 }
 
-
 /// Standalone projects keep their completion controls after leaving Tasks.
 class StandaloneProjectScreen extends ConsumerWidget {
   const StandaloneProjectScreen(this.id, {super.key});
@@ -181,17 +181,36 @@ class StandaloneProjectScreen extends ConsumerWidget {
     final plans = ref.watch(taskPlansProvider);
     Widget body;
     if (tasks.hasError || plans.hasError) {
-      body = const Center(child: Text('Could not load this project. Reopen it to try again.'));
+      body = const Center(
+        child: Text('Could not load this project. Reopen it to try again.'),
+      );
     } else if (tasks.asData == null || plans.asData == null) {
       body = const Center(child: CircularProgressIndicator());
     } else {
-      final task = tasks.asData!.value.value.where((t) => t.id == id && t.status != TaskStatus.deleted && visibleTask(t, plans.asData!.value)).firstOrNull;
+      final task = tasks.asData!.value.value
+          .where(
+            (t) =>
+                t.id == id &&
+                t.status != TaskStatus.deleted &&
+                visibleTask(t, plans.asData!.value),
+          )
+          .firstOrNull;
       final plan = task == null ? null : planForTask(task, plans.asData!.value);
-      if (plan != null) {return TaskGroupScreen(plan.id);}
+      if (plan != null) {
+        return TaskGroupScreen(plan.id);
+      }
       body = task == null
-        ? const Center(child: Text('This project is unavailable or has been deleted.'))
-        : ListView(padding: const EdgeInsets.all(12), children: [TaskMemberTile(task)]);
+          ? const Center(
+              child: Text('This project is unavailable or has been deleted.'),
+            )
+          : ListView(
+              padding: const EdgeInsets.all(12),
+              children: [TaskMemberTile(task)],
+            );
     }
-    return Scaffold(appBar: AppBar(title: const Text('Project')), body: body);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Project')),
+      body: body,
+    );
   }
 }
