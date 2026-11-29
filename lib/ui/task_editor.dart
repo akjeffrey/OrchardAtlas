@@ -64,7 +64,9 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
     }
     if (!deleting && originalProject && appearance?.isProject == false) {
       final confirmed = await confirmProjectRemoval(context);
-      if (!confirmed || !mounted) {return;}
+      if (!confirmed || !mounted) {
+        return;
+      }
     }
     if (deleting) {
       final isProject = appearance?.isProject ?? false;
@@ -355,7 +357,11 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
           OutlinedButton.icon(
             onPressed: busy || !editable ? null : () => save(deleting: true),
             icon: const Icon(Icons.delete_outline),
-            label: Text(appearance?.isProject == true ? 'Delete entire project' : 'Delete entire task'),
+            label: Text(
+              appearance?.isProject == true
+                  ? 'Delete entire project'
+                  : 'Delete entire task',
+            ),
           ),
         ],
       ),
