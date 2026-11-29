@@ -55,6 +55,8 @@ void main() {
       expect(find.text('Active project'), findsNothing);
       await tester.tap(find.text('Finished project'));
       await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Edit task & reminders'));
+      await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.text('Delete entire project'),
         200,
@@ -76,6 +78,8 @@ void main() {
       await tester.tap(
         find.widgetWithText(FilledButton, 'Delete entire project'),
       );
+      await tester.pumpAndSettle();
+      await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.text('Finished project'), findsNothing);
       expect(find.textContaining('No completed projects yet'), findsOneWidget);
