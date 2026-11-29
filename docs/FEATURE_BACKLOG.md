@@ -4,6 +4,8 @@ GitHub issues are the source of truth for outstanding work: [open tickets](https
 
 ## Newly requested features
 
+- [x] **Completed projects and removal confirmations:** active/completed project pages based on current checklist status; explicit confirmation before Project removal or whole-project deletion, preserving task history.
+
 - [x] **Task links, images and Projects:** clickable source links, optional public-page pictures/first video frames or gallery thumbnails, Project action and image cards in a Projects tab before AI Assistant. Preserves task scheduling/activity behavior and offline/Drive persistence. See [behavior and limits](task-projects-and-media.md).
 
 - [x] [#83](https://github.com/akjeffrey/OrchardAtlas/issues/83) **AI Assistant:** secure OpenAI settings, optional orchard/seed-tray context, on-demand suggestions and reviewed task drafts. See [setup and behavior](ai-assistant-and-shared-links.md).

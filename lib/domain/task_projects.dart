@@ -186,3 +186,36 @@ List<ProjectEntry> projectEntries(
   result.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
   return result;
 }
+
+/// Completion follows current checklist membership, not an extra stored flag.
+/// A new repeating occurrence becomes active even before materialization runs.
+bool projectCompleted(
+  ProjectEntry entry,
+  List<OrchardTask> tasks,
+  DateTime now,
+) {
+  final plan = entry.plan;
+  final List<OrchardTask> members;
+  if (plan != null) {
+    final key = taskOccurrences(plan, now).lastOrNull?.key;
+    members = tasks
+        .where(
+          (t) => belongsToTaskPlan(t, plan) && taskCycleKey(t, plan) == key,
+        )
+        .toList();
+  } else if (entry.task?.groupId != null) {
+    members = tasks
+        .where(
+          (t) =>
+              t.propertyId == entry.task!.propertyId && t.groupId == entry.id,
+        )
+        .toList();
+  } else {
+    members = [if (entry.task != null) entry.task!];
+  }
+  final visible = members
+      .where((t) => !t.membershipExcluded && t.status != TaskStatus.deleted)
+      .toList();
+  return visible.isNotEmpty &&
+      visible.every((t) => t.status == TaskStatus.completed);
+}

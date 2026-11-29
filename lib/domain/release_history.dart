@@ -11,10 +11,14 @@ List<ReleaseNote> recentReleases(String installedVersion) => [
     RegExp(r'\d+\.\d+\.\d+').firstMatch(installedVersion)?.group(0) ??
         installedVersion,
     const [
-      'Clickable task links and selectable task images from public links, first video frames or gallery.',
-      'Projects tab with image cards and a Project action on tasks, preserving schedules and activity links.',
+      'Completed Projects subpage with current-checklist completion and automatic return to active work.',
+      'Explicit confirmation before removing a Project or deleting its entire task definition.',
     ],
   ),
+  const ReleaseNote('0.117.0', [
+    'Clickable task links and task images from public previews, video frames or gallery.',
+    'Projects tab and reversible Project action with offline thumbnails.',
+  ]),
   const ReleaseNote('0.112.0', [
     'AI Assistant with secure OpenAI settings and reviewed orchard task suggestions.',
     'Shared reel/link inbox with source notes and offline task drafts.',

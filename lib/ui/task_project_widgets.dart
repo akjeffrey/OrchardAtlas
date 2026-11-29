@@ -112,6 +112,29 @@ class TaskImage extends ConsumerWidget {
   }
 }
 
+Future<bool> confirmProjectRemoval(BuildContext context) async {
+  return await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Remove project?'),
+          content: const Text(
+            'Remove this task from Projects? The task, image, dates, reminders and completion history will be kept in Tasks. To delete the entire project, use its edit page.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Keep project'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Remove project'),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+}
+
 class TaskProjectAction extends ConsumerWidget {
   const TaskProjectAction(this.id, {super.key});
   final String id;
@@ -128,6 +151,15 @@ class TaskProjectAction extends ConsumerWidget {
       final value = previous == null
           ? TaskAppearance()
           : TaskAppearance.read(previous);
+      if (value.isProject) {
+        if (!context.mounted) {
+          return;
+        }
+        final confirmed = await confirmProjectRemoval(context);
+        if (confirmed != true || !context.mounted) {
+          return;
+        }
+      }
       if ((await ref.read(placeProvider.future)).id != orchard.id ||
           !ref.read(canEditOrchardProvider)) {
         throw StateError('Orchard changed');

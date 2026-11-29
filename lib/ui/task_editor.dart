@@ -38,6 +38,7 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
       );
   TaskPlan? initial;
   TaskAppearance? appearance;
+  bool originalProject = false;
   String? due, end, mode, taxon;
   ActivityType? eventType;
   HarvestUnit unit = HarvestUnit.kg;
@@ -61,22 +62,30 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
       setState(() => error = 'This orchard is read-only.');
       return;
     }
+    if (!deleting && originalProject && appearance?.isProject == false) {
+      final confirmed = await confirmProjectRemoval(context);
+      if (!confirmed || !mounted) {
+        return;
+      }
+    }
     if (deleting) {
+      final isProject = appearance?.isProject ?? false;
+      final label = isProject ? 'project' : 'task';
       final yes = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-          title: const Text('Delete entire task?'),
-          content: const Text(
-            'Remove this task and stop all future repeats? Open entries and reminders will be removed. Completed history and recorded plant activities will be retained. Other tasks and plants are kept.',
+          title: Text('Delete entire $label?'),
+          content: Text(
+            'Remove this $label and stop all future repeats? Open entries and reminders will be removed. Completed history and recorded plant activities will be retained. Other tasks and plants are kept.',
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(c, false),
-              child: const Text('Keep task'),
+              child: Text('Keep $label'),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(c, true),
-              child: const Text('Delete entire task'),
+              child: Text('Delete entire $label'),
             ),
           ],
         ),
@@ -233,6 +242,7 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
       appearance = saved == null
           ? TaskAppearance()
           : TaskAppearance.read(saved);
+      originalProject = appearance!.isProject;
     }
     final p = initial;
     final editable = ref.watch(canEditOrchardProvider);
@@ -347,7 +357,11 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
           OutlinedButton.icon(
             onPressed: busy || !editable ? null : () => save(deleting: true),
             icon: const Icon(Icons.delete_outline),
-            label: const Text('Delete entire task'),
+            label: Text(
+              appearance?.isProject == true
+                  ? 'Delete entire project'
+                  : 'Delete entire task',
+            ),
           ),
         ],
       ),
