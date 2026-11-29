@@ -1,3 +1,4 @@
+import '../application/task_projects.dart';
 import '../domain/task_projects.dart';
 import 'task_project_widgets.dart';
 import '../domain/assistant.dart';
@@ -608,10 +609,22 @@ class _TasksState extends ConsumerState<TasksPane> {
               error: (e, _) =>
                   ErrorPanel(e, retry: () => ref.invalidate(tasksProvider)),
               data: (snapshot) {
-                final plans =
-                    ref.watch(taskPlansProvider).valueOrNull ?? <TaskPlan>[];
+                final planState = ref.watch(taskPlansProvider);
+                final appearanceState = ref.watch(taskAppearancesProvider);
+                if (planState.hasError || appearanceState.hasError) {
+                  return ErrorPanel(planState.error ?? appearanceState.error!, retry: () {
+                    ref.invalidate(taskPlansProvider);
+                    ref.invalidate(recordsProvider(RecordKind.taskAppearance));
+                  });
+                }
+                final plans = planState.asData?.value;
+                final appearances = appearanceState.asData?.value;
+                if (plans == null || appearances == null) {
+                  return const Center(child: CircularProgressIndicator());
+                }
                 final taxonomy = ref.watch(taxonomyProvider);
                 final lookup = TaskPlanLookup(plans);
+                bool isProject(OrchardTask t) => appearances[lookup.forTask(t)?.id ?? t.groupId ?? t.id]?.isProject ?? false;
                 final currentKeys = {
                   for (final p in plans.where((p) => !p.deleted))
                     p.id: occurrenceDates(p, DateTime.now()).last,
@@ -681,6 +694,7 @@ class _TasksState extends ConsumerState<TasksPane> {
                     snapshot.value
                         .where(
                           (t) =>
+                              !isProject(t) &&
                               inCurrentOccurrence(t) &&
                               (widget.itemId == null ||
                                   t.itemId == widget.itemId) &&
@@ -710,6 +724,7 @@ class _TasksState extends ConsumerState<TasksPane> {
                     .where(
                       (p) =>
                           !p.deleted &&
+                          !(appearances[p.id]?.isProject ?? false) &&
                           !snapshot.value.any(
                             (t) =>
                                 lookup.forTask(t)?.id == p.id &&

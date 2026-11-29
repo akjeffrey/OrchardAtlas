@@ -4,6 +4,8 @@ GitHub issues are the source of truth for outstanding work: [open tickets](https
 
 ## Newly requested features
 
+- [x] **Projects-only task listing:** hide project definitions and members from Tasks, including empty groups, while retaining full task editing and checklists inside Projects.
+
 - [x] **Completed projects and removal confirmations:** active/completed project pages based on current checklist status; explicit confirmation before Project removal or whole-project deletion, preserving task history.
 
 - [x] **Task links, images and Projects:** clickable source links, optional public-page pictures/first video frames or gallery thumbnails, Project action and image cards in a Projects tab before AI Assistant. Preserves task scheduling/activity behavior and offline/Drive persistence. See [behavior and limits](task-projects-and-media.md).

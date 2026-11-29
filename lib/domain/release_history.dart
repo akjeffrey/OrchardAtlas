@@ -11,10 +11,14 @@ List<ReleaseNote> recentReleases(String installedVersion) => [
     RegExp(r'\d+\.\d+\.\d+').firstMatch(installedVersion)?.group(0) ??
         installedVersion,
     const [
-      'Completed Projects subpage with current-checklist completion and automatic return to active work.',
-      'Explicit confirmation before removing a Project or deleting its entire task definition.',
+      'Project tasks appear only in Projects and Completed projects, including groups and empty definitions.',
+      'Documented the Google Play internal-testing path for installation with Samsung Auto Blocker enabled.',
     ],
   ),
+  const ReleaseNote('0.122.0', [
+    'Completed Projects subpage with automatic current-checklist completion.',
+    'Confirmation before Project removal or whole-project deletion.',
+  ]),
   const ReleaseNote('0.117.0', [
     'Clickable task links and task images from public previews, video frames or gallery.',
     'Projects tab and reversible Project action with offline thumbnails.',
