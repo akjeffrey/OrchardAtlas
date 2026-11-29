@@ -1,4 +1,5 @@
 import '../domain/task_projects.dart';
+
 import 'dart:async';
 
 import '../domain/extensions.dart';
@@ -1065,7 +1066,9 @@ class FirestoreOrchardRepository
     // Await acknowledgement only for the upload worker, not field-entry writes.
     final batch = firestore.batch();
     batch.set(_collection(orchard, kind.name).doc(id), {...record, 'id': id});
-    if (kind == RecordKind.taskAppearance) {TaskAppearance.read(record);}
+    if (kind == RecordKind.taskAppearance) {
+      TaskAppearance.read(record);
+    }
     if (kind == RecordKind.foraging && record['parentId'] == null) {
       final public = firestore
           .collection('publicResources')

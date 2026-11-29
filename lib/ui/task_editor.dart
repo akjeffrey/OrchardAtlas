@@ -1,5 +1,6 @@
 import '../domain/task_projects.dart';
 import 'task_project_widgets.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -154,7 +155,14 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
         throw StateError('Orchard access changed. Reopen this task.');
       }
       if (!deleting && appearance != null) {
-        await ref.read(orchardRecordsProvider).putRecord(orchard.id, RecordKind.taskAppearance, edited.id, appearance!.toMap());
+        await ref
+            .read(orchardRecordsProvider)
+            .putRecord(
+              orchard.id,
+              RecordKind.taskAppearance,
+              edited.id,
+              appearance!.toMap(),
+            );
       }
       await ref
           .read(orchardRepositoryProvider)
@@ -215,10 +223,16 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
         reminders.value!.where((r) => r['id'] == p.id).firstOrNull,
       );
     }
-    final appearanceRecords = ref.watch(recordsProvider(RecordKind.taskAppearance));
+    final appearanceRecords = ref.watch(
+      recordsProvider(RecordKind.taskAppearance),
+    );
     if (initial != null && appearance == null && appearanceRecords.hasValue) {
-      final saved = appearanceRecords.value!.where((r) => r['id'] == initial!.id).firstOrNull;
-      appearance = saved == null ? TaskAppearance() : TaskAppearance.read(saved);
+      final saved = appearanceRecords.value!
+          .where((r) => r['id'] == initial!.id)
+          .firstOrNull;
+      appearance = saved == null
+          ? TaskAppearance()
+          : TaskAppearance.read(saved);
     }
     final p = initial;
     final editable = ref.watch(canEditOrchardProvider);
@@ -255,7 +269,13 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
             maxLines: 4,
             decoration: const InputDecoration(labelText: 'Task notes'),
           ),
-          if (appearance != null) TaskAppearanceFields(value: appearance!, enabled: !busy && editable, sourceText: () => notes.text, onChanged: (v) => setState(() => appearance = v)),
+          if (appearance != null)
+            TaskAppearanceFields(
+              value: appearance!,
+              enabled: !busy && editable,
+              sourceText: () => notes.text,
+              onChanged: (v) => setState(() => appearance = v),
+            ),
           TaskTargetEditor(
             plan: p,
             mode: mode!,

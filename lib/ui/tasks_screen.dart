@@ -116,9 +116,16 @@ class TaskMemberTile extends ConsumerWidget {
             ),
         ],
       ),
-      subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [LinkedTaskText(
-        '${showTitle ? '$target · ' : ''}${task.dueDate ?? 'No start date'}${task.endDate == null ? '' : ' – ${task.endDate}'} · ${task.status.name}${task.completedOn == null ? '' : ' · completed ${task.completedOn}'}${task.notes.isEmpty ? '' : '\n${task.notes}'}',
-      ), if (showTitle && linkedPlan == null && task.groupId == null) TaskProjectAction(task.id)]),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          LinkedTaskText(
+            '${showTitle ? '$target · ' : ''}${task.dueDate ?? 'No start date'}${task.endDate == null ? '' : ' – ${task.endDate}'} · ${task.status.name}${task.completedOn == null ? '' : ' · completed ${task.completedOn}'}${task.notes.isEmpty ? '' : '\n${task.notes}'}',
+          ),
+          if (showTitle && linkedPlan == null && task.groupId == null)
+            TaskProjectAction(task.id),
+        ],
+      ),
       onTap: plant != null
           ? () => context.push('/plants/${plant.id}')
           : section != null
@@ -126,19 +133,25 @@ class TaskMemberTile extends ConsumerWidget {
           : crop != null
           ? () => context.push('/crops/${crop.id}')
           : null,
-      leading: Row(mainAxisSize: MainAxisSize.min, children: [if (showTitle) TaskImage(linkedPlan?.id ?? task.groupId ?? task.id), Tooltip(
-        message: task.status == TaskStatus.completed
-            ? 'Mark task incomplete'
-            : 'Mark task complete',
-        child: Checkbox(
-          value: task.status == TaskStatus.completed,
-          onChanged: canEdit
-              ? (checked) => changeStatus(
-                  checked! ? TaskStatus.completed : TaskStatus.open,
-                )
-              : null,
-        ),
-      )]),
+      leading: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (showTitle) TaskImage(linkedPlan?.id ?? task.groupId ?? task.id),
+          Tooltip(
+            message: task.status == TaskStatus.completed
+                ? 'Mark task incomplete'
+                : 'Mark task complete',
+            child: Checkbox(
+              value: task.status == TaskStatus.completed,
+              onChanged: canEdit
+                  ? (checked) => changeStatus(
+                      checked! ? TaskStatus.completed : TaskStatus.open,
+                    )
+                  : null,
+            ),
+          ),
+        ],
+      ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -338,8 +351,14 @@ class _TaskGroupState extends ConsumerState<TaskGroupScreen> {
                         ),
                     ],
                   ),
-                  Row(children: [TaskImage(widget.id, size: 56), TaskProjectAction(widget.id)]),
-                  if ((plan?.notes ?? all.firstOrNull?.notes ?? '').isNotEmpty) LinkedTaskText(plan?.notes ?? all.first.notes),
+                  Row(
+                    children: [
+                      TaskImage(widget.id, size: 56),
+                      TaskProjectAction(widget.id),
+                    ],
+                  ),
+                  if ((plan?.notes ?? all.firstOrNull?.notes ?? '').isNotEmpty)
+                    LinkedTaskText(plan?.notes ?? all.first.notes),
                   Text(groupProgress(members)),
                   Text(
                     plan == null
@@ -745,7 +764,13 @@ class _TasksState extends ConsumerState<TasksPane> {
                                       subtitle: LinkedTaskText(
                                         '${scopeLabel(task)}\n${groupProgress(groupMembers(task))}\n${lookup.forTask(task)?.notes ?? task.notes}',
                                       ),
-                                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [TaskProjectAction(groupKey(task)!), const Icon(Icons.chevron_right)]),
+                                      trailing: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          TaskProjectAction(groupKey(task)!),
+                                          const Icon(Icons.chevron_right),
+                                        ],
+                                      ),
                                       onTap: () => context.push(
                                         '/task-groups/${groupKey(task)}',
                                       ),
@@ -854,8 +879,18 @@ class _TaskFormState extends ConsumerState<TaskFormScreen> {
       final repo = ref.read(orchardRepositoryProvider);
       requiredText(title.text, 'Task title');
       if (appearance.isProject || appearance.image != null) {
-        if ((await ref.read(placeProvider.future)).id != place.id || !ref.read(canEditOrchardProvider)) {throw StateError('Orchard access changed. Try again.');}
-        await ref.read(orchardRecordsProvider).putRecord(place.id, RecordKind.taskAppearance, taskId, appearance.toMap());
+        if ((await ref.read(placeProvider.future)).id != place.id ||
+            !ref.read(canEditOrchardProvider)) {
+          throw StateError('Orchard access changed. Try again.');
+        }
+        await ref
+            .read(orchardRecordsProvider)
+            .putRecord(
+              place.id,
+              RecordKind.taskAppearance,
+              taskId,
+              appearance.toMap(),
+            );
       }
       if (widget.draft != null ||
           target.startsWith('__') ||
@@ -1166,7 +1201,12 @@ class _TaskFormState extends ConsumerState<TaskFormScreen> {
                 maxLength: 10000,
                 decoration: const InputDecoration(labelText: 'Task notes'),
               ),
-              TaskAppearanceFields(value: appearance, sourceText: () => notes.text, enabled: !busy && canEdit, onChanged: (v) => setState(() => appearance = v)),
+              TaskAppearanceFields(
+                value: appearance,
+                sourceText: () => notes.text,
+                enabled: !busy && canEdit,
+                onChanged: (v) => setState(() => appearance = v),
+              ),
               if (error != null) Text(error!),
               FilledButton(
                 onPressed: busy || !canEdit ? null : save,

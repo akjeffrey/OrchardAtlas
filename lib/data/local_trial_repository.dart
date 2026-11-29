@@ -1,4 +1,5 @@
 import '../domain/task_projects.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -225,7 +226,9 @@ class LocalTrialRepository
     for (final entry in (data?['records'] as Map? ?? {}).entries) {
       RecordKind.values.byName(entry.key as String);
       if (entry.key == RecordKind.taskAppearance.name) {
-        for (final value in (entry.value as Map).values) {TaskAppearance.read(Map<String, dynamic>.from(value as Map));}
+        for (final value in (entry.value as Map).values) {
+          TaskAppearance.read(Map<String, dynamic>.from(value as Map));
+        }
       }
       repo._records[entry.key as String] = {
         for (final record in (entry.value as Map).entries)
@@ -1292,7 +1295,9 @@ class LocalTrialRepository
     }
     final value =
         jsonDecode(jsonEncode({...record, 'id': id})) as Map<String, dynamic>;
-    if (kind == RecordKind.taskAppearance) {TaskAppearance.read(value);}
+    if (kind == RecordKind.taskAppearance) {
+      TaskAppearance.read(value);
+    }
     if (kind == RecordKind.foraging && value['parentId'] == null) {
       ResourceRecord.read(orchard, value);
     }
