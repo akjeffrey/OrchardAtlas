@@ -75,6 +75,9 @@ class TaskMemberTile extends ConsumerWidget {
     );
     void changeStatus(TaskStatus status) {
       try {
+        if (!ref.read(canEditOrchardProvider) || ref.read(placeProvider).asData?.value.id != task.propertyId) {
+          throw StateError('Orchard access changed. Reopen this task.');
+        }
         ref
             .read(commandsProvider)
             .changeTaskStatus(

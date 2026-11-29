@@ -9,7 +9,8 @@ import 'task_project_widgets.dart';
 import 'task_editor.dart';
 
 class ProjectsPane extends ConsumerWidget {
-  const ProjectsPane({super.key});
+  const ProjectsPane({super.key, this.showCompleted = false});
+  final bool showCompleted;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final place = ref.watch(placeProvider);
@@ -34,23 +35,28 @@ class ProjectsPane extends ConsumerWidget {
         !appearances.hasValue) {
       return const Center(child: CircularProgressIndicator());
     }
-    final entries = projectEntries(
+    final allEntries = projectEntries(
       place.value!.id,
       plans.value!,
       tasks.value!.value,
       appearances.value!,
     );
-    if (entries.isEmpty) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            'No projects yet. Mark a task as Project from the Tasks list or its add/edit page.',
-          ),
-        ),
-      );
-    }
-    return GridView.builder(
+    final now = ref.watch(minuteClockProvider);
+    final completed = allEntries.where((e) => projectCompleted(e, tasks.value!.value, now)).map((e) => e.id).toSet();
+    final entries = allEntries.where((e) => completed.contains(e.id) == showCompleted).toList();
+    return Column(children: [
+      if (!showCompleted) ListTile(
+        leading: const Icon(Icons.task_alt),
+        title: const Text('Completed projects'),
+        subtitle: Text('${completed.length} completed'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const CompletedProjectsScreen())),
+      ),
+      Expanded(child: entries.isEmpty
+        ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(showCompleted
+          ? 'No completed projects yet. Complete every item in a project checklist to see it here.'
+          : 'No active projects. Mark a task as Project from the Tasks list or its add/edit page.')))
+        : GridView.builder(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: 320,
@@ -118,6 +124,17 @@ class ProjectsPane extends ConsumerWidget {
           ),
         );
       },
-    );
+    )),
+    ]);
   }
+}
+
+
+class CompletedProjectsScreen extends StatelessWidget {
+  const CompletedProjectsScreen({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Completed projects')),
+    body: const ProjectsPane(showCompleted: true),
+  );
 }

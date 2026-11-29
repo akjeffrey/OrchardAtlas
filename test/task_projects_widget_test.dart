@@ -93,6 +93,14 @@ void main() {
       expect(TaskAppearance.read(marked.single).image, iconPng());
       await tester.tap(find.byTooltip('Remove Project action'));
       await tester.pumpAndSettle();
+      expect(find.text('Remove project?'), findsOneWidget);
+      await tester.tap(find.text('Keep project'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Remove Project action'), findsOneWidget);
+      await tester.tap(find.byTooltip('Remove Project action'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remove project'));
+      await tester.pumpAndSettle();
       expect(find.byTooltip('Mark as Project'), findsOneWidget);
     },
   );
