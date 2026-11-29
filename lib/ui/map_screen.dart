@@ -1,3 +1,4 @@
+import 'projects_screen.dart';
 import 'assistant_screen.dart';
 
 import 'package:flutter/material.dart';
@@ -146,7 +147,7 @@ class _MapState extends ConsumerState<MapScreen>
         );
       }
     }
-    tabs = TabController(length: 5, vsync: this)
+    tabs = TabController(length: 6, vsync: this)
       ..addListener(() {
         if (tabs.index != 0) controller = null;
         if (mounted) setState(() {});
@@ -583,16 +584,19 @@ class _MapState extends ConsumerState<MapScreen>
                     Tab(text: 'Plants'),
                     Tab(text: 'Tasks'),
                     Tab(text: 'Seed Starter'),
+                    Tab(text: 'Projects'),
                     Tab(text: 'AI Assistant'),
                   ],
                 ),
         ),
-        floatingActionButton: drawing != null || tabs.index == 4
+        floatingActionButton: drawing != null || tabs.index == 5
             ? null
             : FloatingActionButton.extended(
                 onPressed: place.hasValue && !ref.watch(viewOnlyOrchardProvider)
                     ? () => tabs.index == 3
                           ? addSeedTray(context)
+                          : tabs.index == 4
+                          ? context.push('/tasks/new?project=true')
                           : tabs.index == 2
                           ? context.push('/tasks/new')
                           : context.push('/plants/new', extra: selected)
@@ -601,13 +605,17 @@ class _MapState extends ConsumerState<MapScreen>
                 label: Text(
                   tabs.index == 3
                       ? 'Add tray'
+                      : tabs.index == 4
+                      ? 'Add project'
                       : tabs.index == 2
                       ? 'Add task'
                       : 'Add Plant',
                 ),
               ),
-        body: tabs.index == 4
+        body: tabs.index == 5
             ? const AssistantPane()
+            : tabs.index == 4
+            ? const ProjectsPane()
             : tabs.index == 3
             ? const SeedStarterPane()
             : tabs.index == 2

@@ -152,6 +152,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/tasks/new',
         builder: (_, state) => TaskFormScreen(
+          initialProject: state.uri.queryParameters['project'] == 'true',
           draft: state.extra is TaskDraft ? state.extra as TaskDraft : null,
           itemId: state.extra is String ? state.extra as String : null,
           sectionId: state.extra is TaskTarget

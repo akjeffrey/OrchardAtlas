@@ -1,3 +1,4 @@
+import AVFoundation
 import Security
 import Flutter
 import UIKit
@@ -31,6 +32,8 @@ import UniformTypeIdentifiers
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "OrchardMapServices")!
+    let taskMediaChannel = FlutterMethodChannel(name: "orchard_atlas/task_media", binaryMessenger: registrar.messenger())
+    taskMediaChannel.setMethodCallHandler { call, result in OrchardTaskMedia.handle(call, result: result) }
     let assistantChannel = FlutterMethodChannel(name: "orchard_atlas/assistant", binaryMessenger: registrar.messenger())
     assistantChannel.setMethodCallHandler { [weak self] call, result in
       self?.assistantStorage.handle(call, result: result)
@@ -400,5 +403,40 @@ private final class OrchardAssistantStorage {
       default: result(FlutterMethodNotImplemented)
       }
     } catch { result(FlutterError(code: "assistant_storage", message: "Could not access secure settings or shared links", details: nil)) }
+  }
+}
+
+
+private enum OrchardTaskMedia {
+  static func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    if call.method == "open" {
+      guard let args = call.arguments as? [String: Any], let text = args["url"] as? String,
+        let url = URL(string: text), ["http", "https"].contains(url.scheme ?? ""), url.host != nil, url.user == nil, url.password == nil else {
+        result(FlutterError(code: "task_link", message: "Invalid task link", details: nil)); return
+      }
+      UIApplication.shared.open(url, options: [:]) { opened in
+        result(opened ? nil : FlutterError(code: "task_link", message: "Could not open link", details: nil))
+      }; return
+    }
+    guard ["image", "videoFrame"].contains(call.method), let typed = call.arguments as? FlutterStandardTypedData, typed.data.count <= 12 * 1024 * 1024 else {result(FlutterMethodNotImplemented); return}
+    DispatchQueue.global(qos: .userInitiated).async {
+      do {
+        let image: UIImage
+        if call.method == "videoFrame" {
+          let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mp4")
+          defer {try? FileManager.default.removeItem(at: file)}
+          try typed.data.write(to: file, options: .completeFileProtection)
+          let generator = AVAssetImageGenerator(asset: AVURLAsset(url: file))
+          generator.appliesPreferredTrackTransform = true
+          generator.maximumSize = CGSize(width: 192, height: 192)
+          image = UIImage(cgImage: try generator.copyCGImage(at: .zero, actualTime: nil))
+        } else {
+          guard let source = CGImageSourceCreateWithData(typed.data as CFData, nil), let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 192, kCGImageSourceCreateThumbnailWithTransform: true] as CFDictionary) else {throw NSError(domain: "task_image", code: 1)}
+          image = UIImage(cgImage: cg)
+        }
+        guard let data = image.jpegData(compressionQuality: 0.8), data.count <= 32768 else {throw NSError(domain: "task_image", code: 2)}
+        DispatchQueue.main.async {result(FlutterStandardTypedData(bytes: data))}
+      } catch {DispatchQueue.main.async {result(FlutterError(code: "task_image", message: "Could not use this media. Try another image or the gallery.", details: nil))}}
+    }
   }
 }

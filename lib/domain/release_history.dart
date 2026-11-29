@@ -11,10 +11,14 @@ List<ReleaseNote> recentReleases(String installedVersion) => [
     RegExp(r'\d+\.\d+\.\d+').firstMatch(installedVersion)?.group(0) ??
         installedVersion,
     const [
-      'AI Assistant with secure OpenAI settings, orchard/seed tray context and reviewed task suggestions.',
-      'Android shared reel/link inbox with full task editing and retained source links.',
+      'Clickable task links and selectable task images from public links, first video frames or gallery.',
+      'Projects tab with image cards and a Project action on tasks, preserving schedules and activity links.',
     ],
   ),
+  const ReleaseNote('0.112.0', [
+    'AI Assistant with secure OpenAI settings and reviewed orchard task suggestions.',
+    'Shared reel/link inbox with source notes and offline task drafts.',
+  ]),
   const ReleaseNote('0.104.0', [
     'Edit repeating task dates and plant targets while preserving completed activities.',
     'Delete entire tasks and stop future repeats.',

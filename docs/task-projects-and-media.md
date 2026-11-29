@@ -1,0 +1,23 @@
+# Task links, images and Projects
+
+Tasks detect HTTP/HTTPS links in notes and render them as tappable underlined text in the task list and group checklist. Tapping opens the installed browser; it does not send credentials or request AI. Add/Edit Task has a Project checkbox and task-image controls. The task list also has a Mark as Project action, reversible without changing its schedule, targets, reminders, completion activity or history. A Project can still record pruning or another plant activity on completion.
+
+Projects is immediately left of AI Assistant in the scrollable orchard menu. It displays one image card per task definition/checklist rather than one per plant or repeating occurrence. Standalone tasks are supported. Cards open the existing checklist/editor, including all task features. Add project opens the ordinary task form with Project selected. Deleted definitions/entries and other orchards are excluded; completed projects remain accessible. Selected thumbnails also appear in the main Tasks list and checklist heading.
+
+## Choosing an image
+
+Paste or retain a link in Task notes, then choose Picture / first frame from link. If there are several links, choose the source. A public HTTPS page may expose Open Graph/Twitter images, ordinary images, a video poster or a direct video URL. The app displays up to six candidates for explicit selection. A supported direct video up to 12 MB can provide its first frame; images are downloaded up to 5 MB, with the discovery page limited to 1 MB. Downloading previews is a user action, not a background request during map/list scrolling.
+
+Facebook, Pinterest and other providers may block automated previews, require login, expose only streaming video, or supply HTML instead of media. The app does not bypass sign-in or download protected reels. Use a poster candidate, or save a picture/screenshot and choose it from the gallery. A normal source link is retained even when a preview fails. Cancel does not change the saved task.
+
+Remote previews are normalized on the device to small JPEG thumbnails (up to 192 pixels, 32 KB); gallery thumbnails use the existing bounded photo picker. Domain validation permits bounded JPEG/PNG images up to 256 pixels and 32 KB. No video or original image is persisted. Decoding errors use an image placeholder. Android uses MediaMetadataRetriever; iOS uses AVAssetImageGenerator. Both operate on already downloaded, bounded local files and clean temporary media afterward.
+
+The downloader accepts HTTPS only, rejects embedded credentials and nonstandard ports, limits redirects/time/bytes, and resolves each connection to checked public IP addresses. Private/loopback/link-local/mapped addresses are rejected before connecting. Redirects are rechecked and DNS resolution is pinned to the connection. No cookies, API keys or app credentials are sent; scripts are not executed. External browser links can use HTTP as well as HTTPS because the user explicitly opens them.
+
+## Persistence and permissions
+
+`taskAppearance` is an orchard record keyed by the stable task definition, legacy group ID or standalone task ID. It stores the Project flag and optional base64 thumbnail. This keeps presentation separate from append-oriented plant activities and preserves existing task identifiers and history. Repeating occurrences inherit the same image/project identity. Removing the Project flag keeps its image; deleting the task hides its project card. Unused appearance records can remain after deletion so historical task images are retained.
+
+Repository interfaces handle record reads/writes. Images and flags persist in local snapshots, offline Firestore cache and Drive archives without external image URLs or credentials. New-task appearance can be staged before task persistence; it remains invisible if task creation fails and is reused on retry. Metadata and task definitions are separate writes, so connected users may briefly see one before the other. Firestore rules grant readers image access and editors/owners bounded writes; deploy the updated rules for connected mode. Older app versions do not understand the new backup record kind; update the app before restoring a new backup.
+
+Tests cover link parsing/launch, HTML candidate extraction, public-address filtering, image bounds, project grouping/deletion/orchard isolation, gallery-based task creation, reversible Project marking, offline/backup restoration and Firestore permissions. CI builds both native platforms and verifies APK identity. Real provider pages/video codecs still require phone checks because mocked tests cannot establish third-party availability.

@@ -10,6 +10,7 @@ enum RecordKind {
   reminder,
   seedTray,
   seedCell,
+  taskAppearance,
 }
 
 abstract interface class OrchardRecords {
