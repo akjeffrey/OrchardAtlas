@@ -6,7 +6,9 @@ import '../application/providers.dart';
 import '../application/task_projects.dart';
 import '../domain/task_projects.dart';
 import 'task_project_widgets.dart';
-import 'task_editor.dart';
+import 'tasks_screen.dart';
+import '../domain/models.dart';
+import '../domain/work.dart';
 
 class ProjectsPane extends ConsumerWidget {
   const ProjectsPane({super.key, this.showCompleted = false});
@@ -98,7 +100,8 @@ class ProjectsPane extends ConsumerWidget {
                             Navigator.push(
                               context,
                               MaterialPageRoute<void>(
-                                builder: (_) => TaskEditor(task: entry.task),
+                                builder: (_) =>
+                                    StandaloneProjectScreen(entry.id),
                               ),
                             );
                           }
@@ -166,4 +169,48 @@ class CompletedProjectsScreen extends StatelessWidget {
     appBar: AppBar(title: const Text('Completed projects')),
     body: const ProjectsPane(showCompleted: true),
   );
+}
+
+/// Standalone projects keep their completion controls after leaving Tasks.
+class StandaloneProjectScreen extends ConsumerWidget {
+  const StandaloneProjectScreen(this.id, {super.key});
+  final String id;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tasks = ref.watch(tasksProvider);
+    final plans = ref.watch(taskPlansProvider);
+    Widget body;
+    if (tasks.hasError || plans.hasError) {
+      body = const Center(
+        child: Text('Could not load this project. Reopen it to try again.'),
+      );
+    } else if (tasks.asData == null || plans.asData == null) {
+      body = const Center(child: CircularProgressIndicator());
+    } else {
+      final task = tasks.asData!.value.value
+          .where(
+            (t) =>
+                t.id == id &&
+                t.status != TaskStatus.deleted &&
+                visibleTask(t, plans.asData!.value),
+          )
+          .firstOrNull;
+      final plan = task == null ? null : planForTask(task, plans.asData!.value);
+      if (plan != null) {
+        return TaskGroupScreen(plan.id);
+      }
+      body = task == null
+          ? const Center(
+              child: Text('This project is unavailable or has been deleted.'),
+            )
+          : ListView(
+              padding: const EdgeInsets.all(12),
+              children: [TaskMemberTile(task)],
+            );
+    }
+    return Scaffold(
+      appBar: AppBar(title: const Text('Project')),
+      body: body,
+    );
+  }
 }
