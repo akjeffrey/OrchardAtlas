@@ -612,10 +612,15 @@ class _TasksState extends ConsumerState<TasksPane> {
                 final planState = ref.watch(taskPlansProvider);
                 final appearanceState = ref.watch(taskAppearancesProvider);
                 if (planState.hasError || appearanceState.hasError) {
-                  return ErrorPanel(planState.error ?? appearanceState.error!, retry: () {
-                    ref.invalidate(taskPlansProvider);
-                    ref.invalidate(recordsProvider(RecordKind.taskAppearance));
-                  });
+                  return ErrorPanel(
+                    planState.error ?? appearanceState.error!,
+                    retry: () {
+                      ref.invalidate(taskPlansProvider);
+                      ref.invalidate(
+                        recordsProvider(RecordKind.taskAppearance),
+                      );
+                    },
+                  );
                 }
                 final plans = planState.asData?.value;
                 final appearances = appearanceState.asData?.value;
@@ -624,7 +629,10 @@ class _TasksState extends ConsumerState<TasksPane> {
                 }
                 final taxonomy = ref.watch(taxonomyProvider);
                 final lookup = TaskPlanLookup(plans);
-                bool isProject(OrchardTask t) => appearances[lookup.forTask(t)?.id ?? t.groupId ?? t.id]?.isProject ?? false;
+                bool isProject(OrchardTask t) =>
+                    appearances[lookup.forTask(t)?.id ?? t.groupId ?? t.id]
+                        ?.isProject ??
+                    false;
                 final currentKeys = {
                   for (final p in plans.where((p) => !p.deleted))
                     p.id: occurrenceDates(p, DateTime.now()).last,
