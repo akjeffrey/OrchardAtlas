@@ -211,6 +211,17 @@ service cloud.firestore {
         && text(request.resource.data.name) && request.resource.data.createdAt is timestamp;
       allow update: if owner(propertyId) && text(request.resource.data.name) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']);
       allow delete: if false;
+      match /sourdough/{starterId} {
+        function starter(d) {
+          return d.keys().hasOnly(["id","name","fridge","fed","bakes"])
+            && d.id==starterId && text(d.name) && d.name.size()<=80
+            && d.fridge is bool && (d.fed==null || (d.fed is int && d.fed>=0 && d.fed<253402300800000))
+            && d.bakes is list && d.bakes.size()<=100;
+        }
+        allow read: if reader(propertyId);
+        allow create, update: if writer(propertyId) && uuid(starterId) && starter(request.resource.data);
+        allow delete: if writer(propertyId);
+      }
       match /seedTray/{trayId} {
         function tray(d) {
           return d.keys().hasAll(['schemaVersion','id','name','rows','columns','createdAt'])

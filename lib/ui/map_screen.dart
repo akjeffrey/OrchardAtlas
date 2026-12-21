@@ -1,3 +1,4 @@
+import 'sourdough_screen.dart';
 import 'projects_screen.dart';
 import 'assistant_screen.dart';
 
@@ -147,7 +148,7 @@ class _MapState extends ConsumerState<MapScreen>
         );
       }
     }
-    tabs = TabController(length: 6, vsync: this)
+    tabs = TabController(length: 7, vsync: this)
       ..addListener(() {
         if (tabs.index != 0) controller = null;
         if (mounted) setState(() {});
@@ -586,6 +587,7 @@ class _MapState extends ConsumerState<MapScreen>
                     Tab(text: 'Seed Starter'),
                     Tab(text: 'Projects'),
                     Tab(text: 'AI Assistant'),
+                    Tab(text: 'Sourdough'),
                   ],
                 ),
         ),
@@ -593,7 +595,9 @@ class _MapState extends ConsumerState<MapScreen>
             ? null
             : FloatingActionButton.extended(
                 onPressed: place.hasValue && !ref.watch(viewOnlyOrchardProvider)
-                    ? () => tabs.index == 3
+                    ? () => tabs.index == 6
+                          ? addStarter(context, ref)
+                          : tabs.index == 3
                           ? addSeedTray(context)
                           : tabs.index == 4
                           ? context.push('/tasks/new?project=true')
@@ -603,7 +607,9 @@ class _MapState extends ConsumerState<MapScreen>
                     : null,
                 icon: const Icon(Icons.add),
                 label: Text(
-                  tabs.index == 3
+                  tabs.index == 6
+                      ? 'Add starter'
+                      : tabs.index == 3
                       ? 'Add tray'
                       : tabs.index == 4
                       ? 'Add project'
@@ -612,7 +618,9 @@ class _MapState extends ConsumerState<MapScreen>
                       : 'Add Plant',
                 ),
               ),
-        body: tabs.index == 5
+        body: tabs.index == 6
+            ? const SourdoughPane()
+            : tabs.index == 5
             ? const AssistantPane()
             : tabs.index == 4
             ? const ProjectsPane()

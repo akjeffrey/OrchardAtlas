@@ -11,6 +11,7 @@ enum RecordKind {
   seedTray,
   seedCell,
   taskAppearance,
+  sourdough,
 }
 
 abstract interface class OrchardRecords {
