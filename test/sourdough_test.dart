@@ -37,6 +37,46 @@ void main() {
       expect(counter.name, 'Rye');
     },
   );
+  test('Old records keep their feed and edits reorder history', () {
+    final legacy = Starter.read({
+      'id': 'one',
+      'name': 'Rye',
+      'fridge': false,
+      'fed': fed.millisecondsSinceEpoch,
+      'bakes': [],
+    });
+    final earlier = fed.subtract(const Duration(days: 1));
+    final log = legacy.changeFeed(time: earlier);
+    expect(log.feeds, [fed, earlier]);
+    final corrected = log.changeFeed(
+      original: fed,
+      time: earlier.subtract(const Duration(hours: 1)),
+    );
+    expect(corrected.nextFeed, fed);
+    final restored = Starter.read(corrected.toMap());
+    expect(restored.feeds, corrected.feeds);
+    expect(
+      restored.changeFeed(original: earlier).fed,
+      corrected.previous.single,
+    );
+    expect(legacy.changeFeed(original: fed).nextFeed, isNull);
+  });
+  test(
+    'Forecast and backward schedule agree across storage and peak times',
+    () {
+      for (final starter in [cold, counter]) {
+        final custom = Starter.read(
+          starter.copyWith(peakHours: 8, notes: 'Rye flour').toMap(),
+        );
+        expect(custom.notes, 'Rye flour');
+        expect(
+          custom.forecast(fed).difference(fed).inHours,
+          starter.fridge ? 37 : 25,
+        );
+        expect(custom.schedule(custom.forecast(fed)).first.$1, fed);
+      }
+    },
+  );
   testWidgets('Read-only users can see starter schedules without editing', (
     tester,
   ) async {
@@ -59,6 +99,9 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Rye'), findsOneWidget);
+    await tester.tap(find.text('Rye'));
+    await tester.pumpAndSettle();
+    expect(find.text('Starter details'), findsOneWidget);
     expect(find.text('Take out of fridge and feed'), findsOneWidget);
     expect(find.text('Plan bake'), findsNothing);
     expect(find.text('Fed now'), findsNothing);

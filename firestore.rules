@@ -213,7 +213,10 @@ service cloud.firestore {
       allow delete: if false;
       match /sourdough/{starterId} {
         function starter(d) {
-          return d.keys().hasOnly(["id","name","fridge","fed","bakes"])
+          return d.keys().hasOnly(["id","name","fridge","fed","bakes","previous","notes","peakHours"])
+            && d.get('previous',[]) is list && d.get('previous',[]).size()<=99
+            && d.get('notes','') is string && d.get('notes','').size()<=1000
+            && d.get('peakHours',6) is int && d.get('peakHours',6)>=2 && d.get('peakHours',6)<=16
             && d.id==starterId && text(d.name) && d.name.size()<=80
             && d.fridge is bool && (d.fed==null || (d.fed is int && d.fed>=0 && d.fed<253402300800000))
             && d.bakes is list && d.bakes.size()<=100;

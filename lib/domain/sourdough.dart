@@ -1,5 +1,38 @@
 class Starter {
-  const Starter(this.id, this.name, this.fridge, this.fed, this.bakes);
+  const Starter(
+    this.id,
+    this.name,
+    this.fridge,
+    this.fed,
+    this.bakes, {
+    this.previous = const [],
+    this.notes = '',
+    this.peakHours = 6,
+  });
+  final List<DateTime> previous;
+  final String notes;
+  final int peakHours;
+  List<DateTime> get feeds => [?fed, ...previous];
+
+  Starter changeFeed({DateTime? original, DateTime? time}) {
+    final entries = feeds..remove(original);
+    if (time != null) entries.add(time);
+    entries.sort((a, b) => b.compareTo(a));
+    return Starter(
+      id,
+      name,
+      fridge,
+      entries.firstOrNull,
+      bakes,
+      previous: entries.skip(1).take(99).toList(),
+      notes: notes,
+      peakHours: peakHours,
+    );
+  }
+
+  Duration get leadTime => Duration(hours: 17 + peakHours + (fridge ? 12 : 0));
+  DateTime forecast(DateTime start) => start.add(leadTime);
+
   final String id, name;
   final bool fridge;
   final DateTime? fed;
@@ -10,14 +43,18 @@ class Starter {
   Starter copyWith({
     String? name,
     bool? fridge,
-    DateTime? fed,
+    String? notes,
+    int? peakHours,
     List<DateTime>? bakes,
   }) => Starter(
     id,
     name ?? this.name,
     fridge ?? this.fridge,
-    fed ?? this.fed,
+    fed,
     bakes ?? this.bakes,
+    previous: previous,
+    notes: notes ?? this.notes,
+    peakHours: peakHours ?? this.peakHours,
   );
 
   factory Starter.read(Map<String, dynamic> data) => Starter(
@@ -32,10 +69,20 @@ class Starter {
         if (value is int && value >= 0 && value < 253402300800000)
           DateTime.fromMillisecondsSinceEpoch(value),
     ]..sort(),
+    previous: [
+      for (final value in (data['previous'] as List? ?? []))
+        if (value is int && value >= 0 && value < 253402300800000)
+          DateTime.fromMillisecondsSinceEpoch(value),
+    ]..sort((a, b) => b.compareTo(a)),
+    notes: data['notes'] ?? '',
+    peakHours: data['peakHours'] ?? 6,
   );
 
   Map<String, dynamic> toMap() => {
     'id': id,
+    'notes': notes,
+    'peakHours': peakHours,
+    'previous': [for (final feed in previous) feed.millisecondsSinceEpoch],
     'name': name,
     'fridge': fridge,
     'fed': fed?.millisecondsSinceEpoch,
@@ -45,12 +92,8 @@ class Starter {
   List<(DateTime, String)> schedule(DateTime bake) {
     final mix = bake.subtract(const Duration(hours: 17));
     return [
-      if (fridge)
-        (
-          mix.subtract(const Duration(hours: 18)),
-          'Take out of fridge and feed',
-        ),
-      (mix.subtract(const Duration(hours: 6)), 'Feed for the bake'),
+      if (fridge) (bake.subtract(leadTime), 'Take out of fridge and feed'),
+      (mix.subtract(Duration(hours: peakHours)), 'Feed for the bake'),
       (mix, 'Mix dough with ripe starter'),
       for (var i = 1; i <= 4; i++)
         (mix.add(Duration(minutes: 30 * i)), 'Stretch and fold $i of 4'),
