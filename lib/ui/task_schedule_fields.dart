@@ -75,9 +75,7 @@ class TaskScheduleFields extends StatelessWidget {
       ),
       const Align(
         alignment: Alignment.centerLeft,
-        child: Text(
-          'Reminders · 9 AM local time\nStart day included automatically',
-        ),
+        child: Text('9 AM local reminders · Start day included'),
       ),
       for (final days in offsets)
         ListTile(
