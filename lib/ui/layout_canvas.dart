@@ -1,3 +1,6 @@
+import 'map_scale.dart';
+import '../domain/map_measurements.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -177,11 +180,11 @@ class LayoutCanvas extends ConsumerWidget {
                     ),
                 for (final feature in [
                   for (final p in plants.where((p) => p.id == selectedPlantId))
-                    (p.name, p.location),
+                    (p.name, p.location, null),
                   for (final s in sections.where(
                     (s) => s.id == selectedSectionId,
                   ))
-                    (s.name, sectionCenter(s)),
+                    (s.name, sectionCenter(s), s.measurement),
                 ])
                   Positioned(
                     left: pixel(feature.$2).dx,
@@ -197,10 +200,22 @@ class LayoutCanvas extends ConsumerWidget {
                             ),
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 200),
-                              child: Text(
-                                feature.$1,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    feature.$1,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  if (feature.$3 != null)
+                                    Text(
+                                      feature.$3!,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall,
+                                    ),
+                                ],
                               ),
                             ),
                           ),
@@ -244,6 +259,17 @@ class LayoutCanvas extends ConsumerWidget {
                         ),
                       ),
                     ),
+                Positioned(
+                  left: 10,
+                  bottom: 12,
+                  child: MapScale(
+                    sketchMetersPerPixel(
+                      (minLat + maxLat) / 2,
+                      maxLon - minLon,
+                      width,
+                    ),
+                  ),
+                ),
                 if (selected != null)
                   Positioned(
                     left: pixel(selected!).dx - 12,

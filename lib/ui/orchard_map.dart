@@ -1,3 +1,6 @@
+import 'map_scale.dart';
+import '../domain/map_measurements.dart';
+
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -59,6 +62,13 @@ class _OrchardMapState extends ConsumerState<OrchardMap> {
   String? selectedPlantId, selectedSectionId;
   GoogleMapController? controller;
   double? cameraZoom;
+  final scaleCamera = ValueNotifier<CameraPosition?>(null);
+  @override
+  void dispose() {
+    scaleCamera.dispose();
+    super.dispose();
+  }
+
   String? revealedPlantId;
   @override
   void initState() {
@@ -300,6 +310,8 @@ class _OrchardMapState extends ConsumerState<OrchardMap> {
         showName();
       },
       onCameraMove: (p) {
+        if (!mounted) return;
+        scaleCamera.value = p;
         if (markerSizeForZoom(p.zoom) !=
             markerSizeForZoom(
               cameraZoom ??
@@ -375,6 +387,7 @@ class _OrchardMapState extends ConsumerState<OrchardMap> {
             consumeTapEvents: true,
             infoWindow: InfoWindow(
               title: s.name,
+              snippet: s.measurement,
               onTap: () => tapSection(s.id),
             ),
             onTap: () => tapSection(s.id),
@@ -389,6 +402,7 @@ class _OrchardMapState extends ConsumerState<OrchardMap> {
               consumeTapEvents: true,
               infoWindow: InfoWindow(
                 title: s.name,
+                snippet: s.measurement,
                 onTap: () => tapSection(s.id),
               ),
               onTap: () => tapSection(s.id),
@@ -402,6 +416,7 @@ class _OrchardMapState extends ConsumerState<OrchardMap> {
             consumeTapEvents: true,
             infoWindow: InfoWindow(
               title: '${s.name} · Start (1)',
+              snippet: s.measurement,
               onTap: () => tapSection(s.id),
             ),
             onTap: () => tapSection(s.id),
@@ -414,6 +429,7 @@ class _OrchardMapState extends ConsumerState<OrchardMap> {
             consumeTapEvents: true,
             infoWindow: InfoWindow(
               title: '${s.name} · Finish',
+              snippet: s.measurement,
               onTap: () => tapSection(s.id),
             ),
             onTap: () => tapSection(s.id),
@@ -459,6 +475,24 @@ class _OrchardMapState extends ConsumerState<OrchardMap> {
           ),
       },
     );
-    return map;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        map,
+        Positioned(
+          left: 10,
+          bottom: 12,
+          child: ValueListenableBuilder<CameraPosition?>(
+            valueListenable: scaleCamera,
+            builder: (context, current, _) {
+              final position = current ?? map.initialCameraPosition;
+              return MapScale(
+                mapMetersPerPixel(position.target.latitude, position.zoom),
+              );
+            },
+          ),
+        ),
+      ],
+    );
   }
 }

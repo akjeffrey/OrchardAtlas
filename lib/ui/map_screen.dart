@@ -1,3 +1,4 @@
+import '../domain/map_measurements.dart';
 import 'cookbook.dart';
 import 'sourdough_screen.dart';
 import 'projects_screen.dart';
@@ -280,6 +281,7 @@ class _MapState extends ConsumerState<MapScreen>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              Text(measure(drawing!, draft)),
               TextField(
                 autofocus: true,
                 maxLength: 500,
@@ -756,6 +758,13 @@ class _MapState extends ConsumerState<MapScreen>
                               'Tap ${drawing == SectionKind.row ? "along the row" : "around the boundary"} · ${draft.length}/40 vertices · Drag pins to adjust',
                             ),
                           ),
+                        if (drawing != null)
+                          if (draftMeasurement(drawing!, draft)
+                              case final String label)
+                            Text(
+                              label,
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
                         Expanded(
                           key: const ValueKey('map-pane'),
                           child: OrchardMap(

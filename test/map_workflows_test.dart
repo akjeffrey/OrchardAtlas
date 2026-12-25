@@ -1,3 +1,4 @@
+import 'package:orchard_atlas/ui/map_scale.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -122,6 +123,20 @@ void main() {
         tester.widget<GoogleMap>(find.byType(GoogleMap)).onTap!(point);
         await tester.pumpAndSettle();
       }
+      expect(find.textContaining('Length ≈'), findsOneWidget);
+      final previous = tester
+          .widget<MapScale>(find.byType(MapScale))
+          .metersPerPixel;
+      final map = tester.widget<GoogleMap>(find.byType(GoogleMap));
+      final camera = map.initialCameraPosition;
+      map.onCameraMove!(
+        CameraPosition(target: camera.target, zoom: camera.zoom + 1),
+      );
+      await tester.pump();
+      expect(
+        tester.widget<MapScale>(find.byType(MapScale)).metersPerPixel,
+        closeTo(previous / 2, 0.0001),
+      );
       await tester.tap(find.text('Finish drawing'));
       await tester.pumpAndSettle();
       await tester.enterText(
@@ -132,6 +147,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(repo.sections.single.kind, SectionKind.row);
       expect(repo.sections.single.vertices.length, 2);
+      expect(
+        tester
+            .widget<GoogleMap>(find.byType(GoogleMap))
+            .markers
+            .firstWhere((m) => m.markerId.value.startsWith('section-label-'))
+            .infoWindow
+            .snippet,
+        contains('Length ≈'),
+      );
       expect(
         tester
             .widget<GoogleMap>(find.byType(GoogleMap))

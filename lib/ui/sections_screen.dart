@@ -1,3 +1,4 @@
+import '../domain/map_measurements.dart';
 import 'orchard_theme.dart';
 
 import 'package:flutter/material.dart';
@@ -121,7 +122,9 @@ class SectionsScreen extends ConsumerWidget {
                                     : Icons.crop_square,
                               ),
                               title: Text(sectionPath(s, snapshot.value)),
-                              subtitle: Text(s.kind.name),
+                              subtitle: Text(
+                                '${s.kind.name} · ${s.measurement}',
+                              ),
                               onTap: () => context.push('/sections/${s.id}'),
                             ),
                         ],
@@ -458,6 +461,8 @@ class _SectionFormState extends ConsumerState<SectionFormScreen> {
               const Text(
                 'Tap to add vertices in order. Areas close automatically. Edit a numbered vertex below to reposition it.',
               ),
+              if (draftMeasurement(kind, points) case final String label)
+                Text(label, style: Theme.of(context).textTheme.titleSmall),
               SizedBox(
                 height: 300,
                 child: OrchardMap(
@@ -610,6 +615,10 @@ class SectionDetailScreen extends ConsumerWidget {
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
                 Text(s.kind.name),
+                Text(
+                  s.measurement,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
                 if (s.kind == SectionKind.row)
                   Text(
                     'Start: ${s.vertices.first.latitude}, ${s.vertices.first.longitude} → Finish: ${s.vertices.last.latitude}, ${s.vertices.last.longitude}',
@@ -668,7 +677,7 @@ class SectionDetailScreen extends ConsumerWidget {
                   ListTile(
                     leading: const Icon(Icons.timeline),
                     title: Text(child.name),
-                    subtitle: Text(child.kind.name),
+                    subtitle: Text('${child.kind.name} · ${child.measurement}'),
                     onTap: () => context.push('/sections/${child.id}'),
                   ),
                 Text(
