@@ -14,12 +14,13 @@ import java.io.File
 
 class PhotoChannel(private val activity: MainActivity) : MethodChannel.MethodCallHandler {
     private var pending: MethodChannel.Result? = null
+    private var pendingRecipe = false
     private var cameraFile: File? = null
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         if (call.method != "capture") { result.notImplemented(); return }
         if (pending != null) { result.error("busy", "Photo picker already open", null); return }
         pending = result
-        val recipe = call.argument<Boolean>("recipe") == true
+        pendingRecipe = call.argument<Boolean>("recipe") == true
         try {
             val intent = if (call.argument<Boolean>("camera") == true) {
                 val file = File.createTempFile("orchard-photo-", ".jpg", activity.cacheDir)
@@ -38,6 +39,8 @@ class PhotoChannel(private val activity: MainActivity) : MethodChannel.MethodCal
     fun onActivityResult(code: Int, resultCode: Int, data: Intent?): Boolean {
         if (code != 9401) return false
         val reply = pending ?: return true
+        val recipe = pendingRecipe
+        pendingRecipe = false
         pending = null
         val file = cameraFile; cameraFile = null
         if (resultCode != Activity.RESULT_OK) { file?.delete(); reply.success(null); return true }
