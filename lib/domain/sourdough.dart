@@ -1,3 +1,38 @@
+class DoughRecipe {
+  static const fields = <String, (String, int)>{
+    'starter': ('Ripe starter', 100),
+    'water': ('Water', 350),
+    'flour': ('Flour', 500),
+    'salt': ('Salt', 10),
+    'revive': ('Fridge revival to bake feed', 720),
+    'fold1': ('Mix to fold 1', 30),
+    'fold2': ('Fold 1 to fold 2', 30),
+    'fold3': ('Fold 2 to fold 3', 30),
+    'fold4': ('Fold 3 to fold 4', 30),
+    'rise': ('Last fold to bulk rise check', 120),
+    'shape': ('Rise check to shaping', 60),
+    'proof': ('Shaping to preheat', 675),
+    'preheat': ('Preheat to bake', 45),
+  };
+  static const ingredients = ['starter', 'water', 'flour', 'salt'];
+  static const folds = ['fold1', 'fold2', 'fold3', 'fold4'];
+  const DoughRecipe([this.values = const {}]);
+  final Map<String, int> values;
+  int operator [](String key) => values[key] ?? fields[key]!.$2;
+  Duration delay(String key) => Duration(minutes: this[key]);
+  Duration get bulk =>
+      [...folds, 'rise', 'shape'].fold(Duration.zero, (d, k) => d + delay(k));
+  Duration get cold => delay('proof') + delay('preheat');
+  String get mixture => ingredients
+      .map((k) => '${this[k]} g ${fields[k]!.$1.toLowerCase()}')
+      .join(' · ');
+}
+
+String doughTime(Duration d) => [
+  if (d.inHours > 0) '${d.inHours} h',
+  if (d.inMinutes % 60 != 0 || d.inHours == 0) '${d.inMinutes % 60} min',
+].join(' ');
+
 class Starter {
   const Starter(
     this.id,
@@ -30,8 +65,16 @@ class Starter {
     );
   }
 
-  Duration get leadTime => Duration(hours: 17 + peakHours + (fridge ? 12 : 0));
-  DateTime forecast(DateTime start) => start.add(leadTime);
+  Duration leadFor(DoughRecipe recipe) =>
+      recipe.bulk +
+      recipe.cold +
+      Duration(hours: peakHours) +
+      (fridge ? recipe.delay('revive') : Duration.zero);
+  Duration get leadTime => leadFor(const DoughRecipe());
+  DateTime forecast(
+    DateTime start, [
+    DoughRecipe recipe = const DoughRecipe(),
+  ]) => start.add(leadFor(recipe));
 
   final String id, name;
   final bool fridge;
@@ -89,20 +132,31 @@ class Starter {
     'bakes': [for (final bake in bakes) bake.millisecondsSinceEpoch],
   };
 
-  List<(DateTime, String)> schedule(DateTime bake) {
-    final mix = bake.subtract(const Duration(hours: 17));
-    return [
-      if (fridge) (bake.subtract(leadTime), 'Take out of fridge and feed'),
+  List<(DateTime, String)> schedule(
+    DateTime bake, [
+    DoughRecipe recipe = const DoughRecipe(),
+  ]) {
+    final shape = bake.subtract(recipe.cold);
+    final mix = shape.subtract(recipe.bulk);
+    final steps = [
+      if (fridge)
+        (bake.subtract(leadFor(recipe)), 'Take out of fridge and feed'),
       (mix.subtract(Duration(hours: peakHours)), 'Feed for the bake'),
       (mix, 'Mix dough with ripe starter'),
-      for (var i = 1; i <= 4; i++)
-        (mix.add(Duration(minutes: 30 * i)), 'Stretch and fold $i of 4'),
+    ];
+    var time = mix;
+    for (final (i, key) in DoughRecipe.folds.indexed) {
+      time = time.add(recipe.delay(key));
+      steps.add((time, 'Stretch and fold ${i + 1} of 4'));
+    }
+    return [
+      ...steps,
       (
-        mix.add(const Duration(hours: 4)),
+        time.add(recipe.delay('rise')),
         'Check bulk rise for bubbles and volume',
       ),
-      (bake.subtract(const Duration(hours: 12)), 'Shape and cold proof'),
-      (bake.subtract(const Duration(minutes: 45)), 'Preheat oven'),
+      (shape, 'Shape and cold proof'),
+      (bake.subtract(recipe.delay('preheat')), 'Preheat oven'),
       (bake, 'Bake'),
     ];
   }

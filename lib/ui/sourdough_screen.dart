@@ -1,3 +1,6 @@
+import '../application/dough.dart';
+import 'dough_settings.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -376,7 +379,8 @@ class _StarterCard extends ConsumerWidget {
         '${locale.formatFullDate(date)} · ${TimeOfDay.fromDateTime(date).format(context)}';
     final next = starter.nextFeed;
     final now = DateTime.now();
-    final forecast = starter.forecast(now);
+    final recipe = ref.watch(doughProvider);
+    final forecast = starter.forecast(now, recipe);
     final upcoming = starter.bakes.where((b) => b.isAfter(now)).firstOrNull;
     void openDetails() => Navigator.push<void>(
       context,
@@ -434,7 +438,9 @@ class _StarterCard extends ConsumerWidget {
             color: Theme.of(context).colorScheme.secondaryContainer,
             child: ListTile(
               leading: const Icon(Icons.bakery_dining_outlined),
-              title: Text('If you start now · ${starter.leadTime.inHours} h'),
+              title: Text(
+                'If you start now · ${doughTime(starter.leadFor(recipe))}',
+              ),
               subtitle: Text('Bake ${stamp(forecast)}'),
               onTap: detail ? null : openDetails,
             ),
@@ -489,7 +495,10 @@ class _StarterCard extends ConsumerWidget {
                   onPressed: starter.bakes.length >= 100
                       ? null
                       : () async {
-                          final target = starter.forecast(DateTime.now());
+                          final target = starter.forecast(
+                            DateTime.now(),
+                            recipe,
+                          );
                           if (starter.bakes.any(
                             (b) =>
                                 b.millisecondsSinceEpoch ~/ 60000 ==
@@ -514,10 +523,19 @@ class _StarterCard extends ConsumerWidget {
               ),
             ListTile(
               title: Text(
-                '${starter.peakHours} h to peak · 5 h bulk · 12 h cold proof',
+                '${starter.peakHours} h to peak · ${doughTime(recipe.bulk)} bulk · ${doughTime(recipe.cold)} cold proof',
               ),
               subtitle: Text(
-                '${starter.fridge ? "Includes 12 h to revive from the fridge. " : ""}Check the rise before mixing and shaping. Saving a plan leaves your feed log unchanged.',
+                '${starter.fridge ? "Includes ${doughTime(recipe.delay('revive'))} to revive from the fridge. " : ""}Check the rise before mixing and shaping. Saving a plan leaves your feed log unchanged.',
+              ),
+            ),
+            ListTile(
+              title: const Text('Recipe per loaf'),
+              subtitle: Text(recipe.mixture),
+              trailing: const Icon(Icons.tune),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(builder: (_) => const DoughSettings()),
               ),
             ),
             if (starter.notes.isNotEmpty || editable)
@@ -599,7 +617,7 @@ class _StarterCard extends ConsumerWidget {
     String Function(DateTime) stamp,
     DateTime now,
   ) {
-    final steps = starter.schedule(bake);
+    final steps = starter.schedule(bake, ref.watch(doughProvider));
     final upcoming = steps.indexWhere((step) => step.$1.isAfter(now));
     return ExpansionTile(
       key: PageStorageKey((starter.id, bake)),

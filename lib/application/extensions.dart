@@ -1,3 +1,6 @@
+import 'dough.dart';
+import '../domain/sourdough.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -192,49 +195,75 @@ Future<void> addPhoto(
 List<Map<String, dynamic>> dueNotifications(
   List<OrchardTask> tasks,
   List<Map<String, dynamic>> reminders,
-  DateTime now,
-) {
-  final result = <Map<String, dynamic>>[];
-  for (final r in reminders) {
-    final matches = tasks
-        .where(
-          (t) =>
-              (t.id == r['id'] ||
-                  t.planId == r['id'] ||
-                  t.groupId == r['id']) &&
-              !t.membershipExcluded &&
-              t.status == TaskStatus.open &&
-              t.dueDate != null,
-        )
-        .toList();
-    for (final days in reminderOffsets(r)) {
-      final dates = <String, List<OrchardTask>>{};
-      for (final t in matches) {
-        dates.putIfAbsent(t.dueDate!, () => []).add(t);
-      }
-      for (final entry in dates.entries) {
-        final due = parseCalendarDate(entry.key);
-        final day = DateTime(due.year, due.month, due.day - days);
-        final time = DateTime(day.year, day.month, day.day, 9);
-        // Past reminders are not delivered again on every restart.
-        if (!time.isAfter(now)) continue;
+  DateTime now, {
+  Iterable<Starter> starters = const [],
+  DoughRecipe recipe = const DoughRecipe(),
+}) {
+  final offsets = {
+    for (final row in reminders) row['id']: reminderOffsets(row),
+  };
+  final groups = <(String, String), List<OrchardTask>>{};
+  for (final t in tasks) {
+    if (t.membershipExcluded ||
+        t.status != TaskStatus.open ||
+        t.dueDate == null) {
+      continue;
+    }
+    final id = t.planId ?? t.groupId ?? t.id;
+    groups.putIfAbsent((id, t.dueDate!), () => []).add(t);
+  }
+  final pending = <(String, int), Map<String, dynamic>>{};
+  for (final group in groups.entries) {
+    final (id, date) = group.key;
+    final due = parseCalendarDate(date);
+    final days = <int>{0, ...?offsets[id]};
+    for (final t in group.value) {
+      days.addAll(offsets[t.id] ?? const []);
+      days.addAll(offsets[t.groupId] ?? const []);
+    }
+    for (final before in days) {
+      final time = DateTime(due.year, due.month, due.day - before, 9);
+      if (!time.isAfter(now)) continue;
+      final stamp = time.millisecondsSinceEpoch;
+      // Prefer today's occurrence over an advance alert for the same series.
+      if (before != 0 && pending.containsKey((id, stamp))) continue;
+      pending[(id, stamp)] = {
+        'id': '$id/$date/$before',
+        'title': group.value.first.title,
+        'body':
+            '${group.value.length} open target(s) · ${before == 0 ? "Starts today" : "Starts $date"}',
+        'time': stamp,
+      };
+    }
+  }
+  final result = pending.values.toList();
+  for (final starter in starters) {
+    for (final bake in starter.bakes.toSet().where((d) => d.isAfter(now))) {
+      for (final (i, step) in starter.schedule(bake, recipe).indexed) {
+        if (!step.$1.isAfter(now)) continue;
         result.add({
-          'id': '${r['id']}/${entry.key}/$days',
-          'title': entry.value.first.title,
-          'body': '${entry.value.length} open target(s) · starts ${entry.key}',
-          'time': time.millisecondsSinceEpoch,
+          'id': 'bake/${starter.id}/${bake.millisecondsSinceEpoch}/$i',
+          'title': 'Sourdough · ${starter.name}',
+          'body': step.$2.startsWith('Mix dough')
+              ? '${step.$2} · ${recipe.mixture}'
+              : step.$2,
+          'time': step.$1.millisecondsSinceEpoch,
         });
       }
     }
   }
   result.sort((a, b) => (a['time'] as int).compareTo(b['time'] as int));
-  return result.take(60).toList();
+  return result;
 }
 
 final reminderWorkerProvider = Provider<void>((ref) {
   final tasks = ref.watch(tasksProvider).asData?.value.value;
   final records = ref.watch(recordsProvider(RecordKind.reminder)).asData?.value;
   final scheduler = ref.watch(reminderSchedulerProvider);
+  final recipe = ref.watch(doughProvider);
+  final dough = ref.watch(recordsProvider(RecordKind.sourdough));
+  if (dough.isLoading && !dough.hasValue) return;
+  final starters = (dough.valueOrNull ?? []).map(Starter.read).toList();
   if (tasks == null || records == null) return;
   final now = ref.watch(minuteClockProvider);
   final plans = ref.watch(taskPlansProvider).asData?.value;
@@ -259,7 +288,13 @@ final reminderWorkerProvider = Provider<void>((ref) {
     try {
       await scheduler.replace(
         orchard.id,
-        dueNotifications(projection, records, now),
+        dueNotifications(
+          projection,
+          records,
+          now,
+          starters: starters,
+          recipe: recipe,
+        ),
       );
     } on MissingPluginException {
       /* Simulator/unsupported platform. */

@@ -77,19 +77,28 @@ String durationLabel(Fields cycle) {
 }
 
 class Recipe {
-  const Recipe(this.id, this.fields, this.photos, this.cycles);
+  const Recipe(
+    this.id,
+    this.fields,
+    this.photos,
+    this.cycles, {
+    this.profileOnly = false,
+  });
+  final bool profileOnly;
   final String id;
   final Fields fields;
   final List<String> photos;
   final List<Fields> cycles;
   String get title => fields['title']!;
-  Recipe withCycles(List<Fields> values) => Recipe(id, fields, photos, values);
+  Recipe withCycles(List<Fields> values) =>
+      Recipe(id, fields, photos, values, profileOnly: profileOnly);
   String encode() {
     final data = jsonEncode({
       'format': 'OrchardAtlas.recipe.1',
       'recipe': fields,
       'photos': photos,
       'profiles': cycles,
+      if (profileOnly) 'profileOnly': true,
     });
     if (utf8.encode(data).length > 940000) {
       throw const FormatException(
@@ -137,9 +146,10 @@ class Recipe {
       }
       photos.add(base64Encode(base64Decode(image)));
     }
+    if (obj["profileOnly"] == true && profiles.isEmpty) throw invalid;
     return Recipe(id, read(obj['recipe'], false), photos, [
       for (final p in profiles) read(p, true),
-    ]);
+    ], profileOnly: obj["profileOnly"] == true);
   }
 
   String summary({int? profile}) {

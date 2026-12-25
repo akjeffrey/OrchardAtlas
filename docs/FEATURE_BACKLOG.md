@@ -4,6 +4,8 @@ GitHub issues are the source of truth for outstanding work: [open tickets](https
 
 ## Newly requested features
 
+- [x] **Phone notifications for tasks, projects and sourdough.** Schedule alerts for work start dates, selected reminders and each planned bake step. Heads-up delivery still needs a physical phone check.
+
 - [x] **Projects-only task listing:** hide project definitions and members from Tasks, including empty groups, while retaining full task editing and checklists inside Projects.
 
 - [x] **Completed projects and removal confirmations:** active/completed project pages based on current checklist status; explicit confirmation before Project removal or whole-project deletion, preserving task history.

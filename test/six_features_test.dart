@@ -239,10 +239,10 @@ void main() {
       ],
       date,
     );
-    expect(result, hasLength(1));
-    expect(result.single['body'], contains('2 open'));
+    expect(result, hasLength(2));
+    expect(result.first['body'], contains('2 open'));
     expect(
-      result.single['time'],
+      result.first['time'],
       DateTime(2026, 10, 26, 9).millisecondsSinceEpoch,
     );
     expect(
@@ -252,8 +252,8 @@ void main() {
           {'id': 'plan', 'days': 1},
         ],
         DateTime(2026, 10, 26, 10),
-      ),
-      isEmpty,
+      ).single['time'],
+      DateTime(2026, 10, 27, 9).millisecondsSinceEpoch,
     );
   });
   test('photo queue survives failed upload and resumes without dropping source bytes', () async {

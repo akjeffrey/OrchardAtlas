@@ -17,7 +17,7 @@ class ReminderChannel(private val activity: MainActivity) : MethodChannel.Method
         when(call.method) {
             "clear" -> {
                 val prefs=activity.getSharedPreferences("orchard-reminders",Context.MODE_PRIVATE)
-                for(scope in prefs.all.keys)ReminderReceiver.replace(activity,scope,JSONArray())
+                for(scope in prefs.all.keys)ReminderReceiver.replace(activity,scope,JSONArray(),false)
                 prefs.edit().clear().commit();result.success(null)
             }
             "permission" -> {
@@ -42,43 +42,89 @@ class ReminderChannel(private val activity: MainActivity) : MethodChannel.Method
     }
 }
 class ReminderReceiver : BroadcastReceiver() {
-    override fun onReceive(context:Context,intent:Intent) {
-        if(intent.action==Intent.ACTION_BOOT_COMPLETED || intent.action==Intent.ACTION_MY_PACKAGE_REPLACED) {
-            val prefs=context.getSharedPreferences("orchard-reminders",Context.MODE_PRIVATE)
-            for((scope,value) in prefs.all) if(value is String) schedule(context,scope,JSONArray(value))
+    override fun onReceive(context: Context, intent: Intent) {
+        val prefs = context.getSharedPreferences("orchard-reminders",Context.MODE_PRIVATE)
+        if(intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+            for((scope,value) in prefs.all) if(value is String) {
+                val records = JSONArray(value)
+                // Cancel alarms installed by releases that scheduled one per record.
+                if(intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+                    val manager = context.getSystemService(AlarmManager::class.java)
+                    for(i in 0 until records.length()) {
+                        val id = records.getJSONObject(i).getString("id")
+                        val old = Intent(context,ReminderReceiver::class.java).apply {
+                            data = Uri.parse("orchard-reminder://$scope/$id")
+                        }
+                        PendingIntent.getBroadcast(context,0,old,PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)?.let { manager.cancel(it) }
+                    }
+                }
+                arm(context,scope,records)
+            }
             return
         }
-        val title=intent.getStringExtra("title") ?: return
-        val manager=context.getSystemService(NotificationManager::class.java)
-        if(Build.VERSION.SDK_INT>=26) manager.createNotificationChannel(NotificationChannel("orchard-tasks","Orchard task reminders",NotificationManager.IMPORTANCE_DEFAULT))
-        val launch=context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
-        val open=PendingIntent.getActivity(context,0,launch,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val builder=if(Build.VERSION.SDK_INT>=26)Notification.Builder(context,"orchard-tasks") else Notification.Builder(context)
-        try { manager.notify(intent.data.toString().hashCode(),builder.setSmallIcon(android.R.drawable.ic_menu_agenda).setContentTitle(title)
-            .setContentText(intent.getStringExtra("body")).setContentIntent(open).setAutoCancel(true).build()) }catch(_:SecurityException){}
+        val scope = intent.getStringExtra("scope") ?: return
+        val records = JSONArray(prefs.getString(scope,"[]"))
+        val remaining = dispatch(context,scope,records)
+        prefs.edit().putString(scope,remaining.toString()).apply()
+        arm(context,scope,remaining)
     }
+
     companion object {
-        private fun pending(context:Context,scope:String,r:JSONObject):PendingIntent {
-            val intent=Intent(context,ReminderReceiver::class.java).apply {
-                data=Uri.parse("orchard-reminder://$scope/${r.getString("id")}")
-                putExtra("title",r.getString("title"));putExtra("body",r.getString("body"))
-            }
-            return PendingIntent.getBroadcast(context,0,intent,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        private const val CHANNEL = "orchard-schedule-v2"
+        private fun show(context:Context,scope:String,row:JSONObject) {
+            val manager=context.getSystemService(NotificationManager::class.java)
+            if(Build.VERSION.SDK_INT>=26) manager.createNotificationChannel(
+                NotificationChannel(CHANNEL,"Tasks, projects and baking",NotificationManager.IMPORTANCE_HIGH))
+            val launch=context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
+            val open=PendingIntent.getActivity(context,0,launch,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val builder=if(Build.VERSION.SDK_INT>=26) Notification.Builder(context,CHANNEL) else Notification.Builder(context)
+            val body=row.getString("body")
+            val notification=builder.setSmallIcon(android.R.drawable.ic_menu_agenda)
+                .setContentTitle(row.getString("title")).setContentText(body)
+                .setStyle(Notification.BigTextStyle().bigText(body))
+                .setCategory(Notification.CATEGORY_REMINDER).setPriority(Notification.PRIORITY_HIGH)
+                .setDefaults(Notification.DEFAULT_ALL).setContentIntent(open).setAutoCancel(true).build()
+            try { manager.notify(scope+"/"+row.getString("id"),0,notification) } catch(_:SecurityException){}
         }
-        fun replace(context:Context,scope:String,records:JSONArray) {
-            val prefs=context.getSharedPreferences("orchard-reminders",Context.MODE_PRIVATE)
-            val alarm=context.getSystemService(AlarmManager::class.java)
-            val old=JSONArray(prefs.getString(scope,"[]"))
-            for(i in 0 until old.length())alarm.cancel(pending(context,scope,old.getJSONObject(i)))
-            check(prefs.edit().putString(scope,records.toString()).commit())
-            schedule(context,scope,records)
-        }
-        fun schedule(context:Context,scope:String,records:JSONArray) {
-            val alarm=context.getSystemService(AlarmManager::class.java)
+
+        // Keep one wake-up per orchard. Drain simultaneous or delayed alarms together.
+        private fun dispatch(context:Context,scope:String,records:JSONArray):JSONArray {
+            val now=System.currentTimeMillis()
+            val remaining=JSONArray()
             for(i in 0 until records.length()) {
-                val r=records.getJSONObject(i);val time=r.getLong("time")
-                if(time>System.currentTimeMillis())alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,time,pending(context,scope,r))
+                val r=records.getJSONObject(i)
+                if(r.getLong("time")<=now) show(context,scope,r) else remaining.put(r)
             }
+            return remaining
+        }
+
+        fun replace(context:Context,scope:String,records:JSONArray,deliverDue:Boolean=true) {
+            val prefs=context.getSharedPreferences("orchard-reminders",Context.MODE_PRIVATE)
+            val next=records.toString()
+            val prior=prefs.getString(scope,"[]")
+            if(prior==next)return
+            // A minute tick can arrive before Android delivers an inexact alarm.
+            if(deliverDue) dispatch(context,scope,JSONArray(prior))
+            prefs.edit().putString(scope,next).apply()
+            arm(context,scope,records)
+        }
+
+        private fun arm(context:Context,scope:String,records:JSONArray) {
+            val manager=context.getSystemService(AlarmManager::class.java)
+            val intent=Intent(context,ReminderReceiver::class.java).apply {
+                data=Uri.Builder().scheme("orchard-schedule").authority("next").appendPath(scope).build()
+                putExtra("scope",scope)
+            }
+            val pending=PendingIntent.getBroadcast(context,0,intent,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            if(records.length()==0) { manager.cancel(pending); return }
+            val time=records.getJSONObject(0).getLong("time")
+            if(Build.VERSION.SDK_INT<31 || manager.canScheduleExactAlarms()) {
+                try {
+                    manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,time,pending)
+                    return
+                } catch(_:SecurityException){}
+            }
+            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,time,pending)
         }
     }
 }

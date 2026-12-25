@@ -1,3 +1,5 @@
+import 'cooking.dart';
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -151,45 +153,14 @@ class Cookbook extends ConsumerStatefulWidget {
 
 class _CookbookState extends ConsumerState<Cookbook> {
   String query = '';
-  Future<void> create(List<Recipe> recipes) async {
-    Recipe? selected;
-    if (widget.freeze && recipes.isNotEmpty) {
-      final id = await showModalBottomSheet<String>(
-        context: context,
-        builder: (c) => SafeArea(
-          child: ListView(
-            shrinkWrap: true,
-            children: [
-              const ListTile(title: Text('Link a recipe')),
-              ListTile(
-                leading: const Icon(Icons.add),
-                title: const Text('Create a new recipe'),
-                onTap: () => Navigator.pop(c, ''),
-              ),
-              for (final r in recipes)
-                ListTile(
-                  title: Text(r.title),
-                  subtitle: Text(r.fields['yield'] ?? ''),
-                  onTap: () => Navigator.pop(c, r.id),
-                ),
-            ],
-          ),
-        ),
-      );
-      if (id == null || !mounted) return;
-      selected = recipes.where((r) => r.id == id).firstOrNull;
-    }
-    if (selected == null) {
-      selected = await _edit(context, ref);
-      if (selected == null || !mounted) return;
-    }
-    if (widget.freeze) {
-      final saved = await _edit(context, ref, recipe: selected, cycle: true);
-      if (saved == null || !mounted) return;
-      await _open(context, saved, profile: saved.cycles.length - 1);
-    } else {
-      await _open(context, selected);
-    }
+  Future<void> create() async {
+    final saved = await _edit(context, ref, cycle: widget.freeze);
+    if (saved == null || !mounted) return;
+    await _open(
+      context,
+      saved,
+      profile: widget.freeze ? saved.cycles.length - 1 : null,
+    );
   }
 
   @override
@@ -213,9 +184,10 @@ class _CookbookState extends ConsumerState<Cookbook> {
                       query,
                     ))
                       (r, i),
-                ] else if ('${r.title} ${r.fields["ingredients"]}'
-                    .toLowerCase()
-                    .contains(query))
+                ] else if (!r.profileOnly &&
+                    '${r.title} ${r.fields["ingredients"]}'
+                        .toLowerCase()
+                        .contains(query))
                   (r, null),
             ];
             return ListView(
@@ -225,7 +197,7 @@ class _CookbookState extends ConsumerState<Cookbook> {
                   title: freeze ? 'Freeze Dry' : 'Recipes',
                   icon: freeze ? Icons.ac_unit : Icons.menu_book_outlined,
                   subtitle: freeze
-                      ? 'Save Blue Alpine cycles alongside each recipe. Times are estimates.'
+                      ? 'Manage Blue Alpine settings. Link a recipe if you want to keep food instructions handy.'
                       : 'Keep ingredients, directions and photos together.',
                 ),
                 if (editable)
@@ -233,7 +205,7 @@ class _CookbookState extends ConsumerState<Cookbook> {
                     spacing: 10,
                     children: [
                       FilledButton.icon(
-                        onPressed: () => create(recipes),
+                        onPressed: () => create(),
                         icon: const Icon(Icons.add),
                         label: Text(freeze ? 'Add profile' : 'Add recipe'),
                       ),
@@ -263,14 +235,14 @@ class _CookbookState extends ConsumerState<Cookbook> {
                       query != ''
                           ? 'No matches'
                           : freeze
-                          ? 'Add a profile to an existing recipe or create one for a single food.'
+                          ? 'Add a profile to save your first cycle.'
                           : 'No recipes yet. Import an OrchardAtlas file or add your first recipe.',
                     ),
                   ),
                 for (final (r, index) in rows)
                   Card(
                     child: ListTile(
-                      leading: r.photos.isEmpty
+                      leading: freeze || r.photos.isEmpty
                           ? Icon(freeze ? Icons.ac_unit : Icons.restaurant)
                           : ClipRRect(
                               borderRadius: BorderRadius.circular(8),
@@ -281,9 +253,7 @@ class _CookbookState extends ConsumerState<Cookbook> {
                               ),
                             ),
                       title: Text(
-                        index == null
-                            ? r.title
-                            : '${r.title} · ${r.cycles[index]["title"]}',
+                        index == null ? r.title : r.cycles[index]['title']!,
                       ),
                       subtitle: Text(
                         index == null
@@ -292,7 +262,10 @@ class _CookbookState extends ConsumerState<Cookbook> {
                                   r.fields['yield']!,
                                 '${r.cycles.length} freeze-dry profiles',
                               ].join(' · ')
-                            : _settings(r.cycles[index]),
+                            : [
+                                _settings(r.cycles[index]),
+                                if (!r.profileOnly) 'Recipe · ${r.title}',
+                              ].join('\n'),
                       ),
                       trailing: IconButton(
                         tooltip: 'Share',
@@ -310,7 +283,7 @@ class _CookbookState extends ConsumerState<Cookbook> {
 }
 
 String _settings(Fields p) =>
-    '${durationLabel(p)} · ${p["temperature"]}${p["unit"]} · ${p["pressure"]} mTorr';
+    'Freeze ${p["freeze"]} h · Dry ${p["dry"]} h · Total ${durationLabel(p)}\n${p["temperature"]}${p["unit"]} · ${p["pressure"]} mTorr';
 
 class _Details extends ConsumerStatefulWidget {
   const _Details(this.recipe, this.profile, this.importing);
@@ -330,7 +303,7 @@ class _DetailsState extends ConsumerState<_Details> {
       builder: (c) => AlertDialog(
         title: Text(
           index == null
-              ? 'Delete recipe and all its profiles?'
+              ? 'Delete recipe? Freeze-dryer settings will be kept.'
               : 'Delete this profile?',
         ),
         actions: [
@@ -347,9 +320,21 @@ class _DetailsState extends ConsumerState<_Details> {
     );
     if (ok != true || !mounted) return;
     final updated = index == null
-        ? r
+        ? Recipe(
+            r.id,
+            {'title': r.cycles.firstOrNull?['title'] ?? r.title},
+            [],
+            r.cycles,
+            profileOnly: true,
+          )
         : r.withCycles([...r.cycles]..removeAt(index!));
-    if (await _write(context, ref, updated, delete: index == null) && mounted) {
+    if (await _write(
+          context,
+          ref,
+          updated,
+          delete: updated.profileOnly && updated.cycles.isEmpty,
+        ) &&
+        mounted) {
       Navigator.pop(context);
     }
   }
@@ -392,13 +377,18 @@ class _DetailsState extends ConsumerState<_Details> {
               IconButton(
                 tooltip: 'Edit',
                 icon: const Icon(Icons.edit_outlined),
-                onPressed: () => _edit(
-                  context,
-                  ref,
-                  recipe: r,
-                  cycle: p != null,
-                  index: index,
-                ),
+                onPressed: () async {
+                  final saved = await _edit(
+                    context,
+                    ref,
+                    recipe: r,
+                    cycle: p != null,
+                    index: index,
+                  );
+                  if (context.mounted && saved != null && saved.id != r.id) {
+                    Navigator.pop(context);
+                  }
+                },
               ),
               IconButton(
                 tooltip: 'Delete',
@@ -413,8 +403,9 @@ class _DetailsState extends ConsumerState<_Details> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Text(r.title, style: Theme.of(context).textTheme.headlineSmall),
-            if (r.photos.isNotEmpty)
+            if (p == null && !r.profileOnly)
+              Text(r.title, style: Theme.of(context).textTheme.headlineSmall),
+            if (p == null && r.photos.isNotEmpty)
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
@@ -432,13 +423,29 @@ class _DetailsState extends ConsumerState<_Details> {
               ),
             if (p != null) ...[
               _profile(context, p),
-              TextButton.icon(
-                onPressed: () => setState(() => index = null),
-                icon: const Icon(Icons.menu_book),
-                label: const Text('View linked recipe'),
-              ),
+              if (!r.profileOnly)
+                TextButton.icon(
+                  onPressed: () => _open(context, r),
+                  icon: const Icon(Icons.menu_book),
+                  label: Text('View recipe · ${r.title}'),
+                ),
             ],
-            ..._sections(context, r.fields, recipeLabels),
+            if (p == null && !r.profileOnly) ...[
+              if (!importing &&
+                  [
+                    'ingredients',
+                    'directions',
+                  ].any((k) => recipeLines(r.fields[k]).isNotEmpty))
+                FilledButton.icon(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(builder: (_) => CookingMode(r)),
+                  ),
+                  icon: const Icon(Icons.restaurant_menu),
+                  label: const Text('Cooking mode'),
+                ),
+              ..._sections(context, r.fields, recipeLabels),
+            ],
             if (p == null) ...[
               const Divider(),
               Text('Freeze Dry', style: Theme.of(context).textTheme.titleLarge),
@@ -475,14 +482,18 @@ class _DetailsState extends ConsumerState<_Details> {
                         if (ok) {
                           _message(
                             context,
-                            'Saved ${r.title} in Recipes with ${r.cycles.length} profiles',
+                            r.profileOnly
+                                ? 'Saved in Freeze Dry'
+                                : 'Saved ${r.title} in Recipes with ${r.cycles.length} profiles',
                           );
                           Navigator.pop(context);
                         } else {
                           setState(() => busy = false);
                         }
                       },
-                child: const Text('Import as a new recipe'),
+                child: Text(
+                  r.profileOnly ? 'Import settings' : 'Import as a new recipe',
+                ),
               ),
           ],
         ),
@@ -509,7 +520,15 @@ List<Widget> _sections(BuildContext context, Fields data, Fields labels) => [
     if (!['title', 'unit'].contains(key) && (data[key] ?? '').isNotEmpty) ...[
       const SizedBox(height: 14),
       Text(labels[key]!, style: Theme.of(context).textTheme.titleMedium),
-      if (key == 'links')
+      if (key == 'ingredients' || key == 'directions')
+        for (final (i, line) in recipeLines(data[key]).indexed)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: SelectableText(
+              key == 'ingredients' ? '• $line' : '${i + 1}. $line',
+            ),
+          )
+      else if (key == 'links')
         for (final url
             in data[key]!.split('\n').map((e) => e.trim()).where(webLink))
           TextButton(
@@ -536,7 +555,7 @@ Future<Recipe?> _edit(
   bool cycle = false,
   int? index,
 }) {
-  if (cycle && index == null && recipe!.cycles.length >= 50) {
+  if (cycle && index == null && (recipe?.cycles.length ?? 0) >= 50) {
     _message(context, 'Limit of 50 profiles per recipe.');
     return Future.value();
   }
@@ -557,6 +576,16 @@ class _Editor extends ConsumerStatefulWidget {
 
 class _EditorState extends ConsumerState<_Editor> {
   final form = GlobalKey<FormState>();
+  late String? link = widget.recipe?.profileOnly == true
+      ? null
+      : widget.recipe?.id;
+  final search = TextEditingController();
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
+  }
+
   late final Fields values = widget.cycle
       ? (widget.index == null
             ? {'unit': '°F'}
@@ -590,13 +619,40 @@ class _EditorState extends ConsumerState<_Editor> {
     final old = widget.recipe;
     Recipe result;
     if (widget.cycle) {
-      final cycles = [...old!.cycles];
-      if (widget.index == null) {
+      final library = ref.read(_library).valueOrNull;
+      if (library == null) return;
+      final destination = library.where((r) => r.id == link).firstOrNull;
+      if (link != null &&
+          (destination == null || search.text != destination.title)) {
+        _message(context, 'Select a recipe from the list or clear the search.');
+        return;
+      }
+      if (link == null && search.text.isNotEmpty) {
+        _message(context, 'Select a recipe from the list or clear the search.');
+        return;
+      }
+      final same =
+          old != null && (old.id == link || old.profileOnly && link == null);
+      final base = same ? old : destination;
+      final cycles = [...?base?.cycles];
+      if (widget.index == null || !same) {
+        if (cycles.length >= 50) {
+          _message(context, 'Limit of 50 profiles per recipe.');
+          return;
+        }
         cycles.add(values);
       } else {
         cycles[widget.index!] = values;
       }
-      result = old.withCycles(cycles);
+      result = link == null
+          ? Recipe(
+              base?.id ?? const Uuid().v4(),
+              {'title': values['title']!},
+              [],
+              cycles,
+              profileOnly: true,
+            )
+          : destination!.withCycles(cycles);
     } else {
       result = Recipe(
         old?.id ?? const Uuid().v4(),
@@ -609,6 +665,24 @@ class _EditorState extends ConsumerState<_Editor> {
     final ok = await _write(context, ref, result);
     if (!mounted) return;
     if (ok) {
+      if (widget.cycle &&
+          old != null &&
+          widget.index != null &&
+          result.id != old.id) {
+        final remaining = old.withCycles(
+          [...old.cycles]..removeAt(widget.index!),
+        );
+        final removed = await _write(
+          context,
+          ref,
+          remaining,
+          delete: remaining.profileOnly && remaining.cycles.isEmpty,
+        );
+        if (!mounted) return;
+        if (!removed) {
+          _message(context, 'Saved new profile. The original may still exist.');
+        }
+      }
       Navigator.pop(context, result);
     } else {
       setState(() => busy = false);
@@ -635,8 +709,8 @@ class _EditorState extends ConsumerState<_Editor> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (cycle)
-                  FormIntro(
-                    title: widget.recipe!.title,
+                  const FormIntro(
+                    title: 'Blue Alpine settings',
                     subtitle: 'Copy settings from your Blue Alpine. Use decimal hours (1.5 = 90 minutes). Confirm dryness before packaging.',
                     icon: Icons.ac_unit,
                   )
@@ -675,61 +749,95 @@ class _EditorState extends ConsumerState<_Editor> {
                     ),
                 ],
                 for (final key in labels.keys)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 14),
-                    child: key == 'unit'
-                        ? DropdownButtonFormField<String>(
-                            initialValue: values['unit'],
-                            decoration: InputDecoration(labelText: labels[key]),
-                            items: [
-                              for (final u in ['°F', '°C'])
-                                DropdownMenuItem(value: u, child: Text(u)),
-                            ],
-                            onChanged: (u) => values[key] = u!,
-                          )
-                        : TextFormField(
-                            initialValue: values[key],
-                            decoration: InputDecoration(
-                              labelText: labels[key],
-                              alignLabelWithHint: true,
-                              hintText: key == 'links'
-                                  ? 'One https:// link per line'
-                                  : key == 'ingredients'
-                                  ? 'One ingredient per line'
+                  if (key == 'ingredients' || key == 'directions')
+                    LineEditor(key: ValueKey(key), values: values, field: key)
+                  else
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: key == 'unit'
+                          ? DropdownButtonFormField<String>(
+                              initialValue: values['unit'],
+                              decoration: InputDecoration(
+                                labelText: labels[key],
+                              ),
+                              items: [
+                                for (final u in ['°F', '°C'])
+                                  DropdownMenuItem(value: u, child: Text(u)),
+                              ],
+                              onChanged: (u) => values[key] = u!,
+                            )
+                          : TextFormField(
+                              initialValue: values[key],
+                              decoration: InputDecoration(
+                                labelText: labels[key],
+                                alignLabelWithHint: true,
+                                hintText: key == 'links'
+                                    ? 'One https:// link per line'
+                                    : key == 'ingredients'
+                                    ? 'One ingredient per line'
+                                    : null,
+                              ),
+                              minLines:
+                                  ['ingredients', 'directions'].contains(key)
+                                  ? 4
+                                  : 1,
+                              maxLines:
+                                  [
+                                    'ingredients',
+                                    'directions',
+                                    'links',
+                                    'notes',
+                                    'trays',
+                                    'rehydrate',
+                                  ].contains(key)
+                                  ? 12
+                                  : 1,
+                              keyboardType:
+                                  [
+                                    'freeze',
+                                    'dry',
+                                    'extra',
+                                    'temperature',
+                                    'pressure',
+                                  ].contains(key)
+                                  ? TextInputType.numberWithOptions(
+                                      decimal: true,
+                                      signed: key == 'temperature',
+                                    )
                                   : null,
+                              maxLength: key == 'title' ? 100 : 12000,
+                              validator: (v) => fieldError(key, v ?? '', cycle),
+                              onSaved: (v) => values[key] = v!.trim(),
                             ),
-                            minLines:
-                                ['ingredients', 'directions'].contains(key)
-                                ? 4
-                                : 1,
-                            maxLines:
-                                [
-                                  'ingredients',
-                                  'directions',
-                                  'links',
-                                  'notes',
-                                  'trays',
-                                  'rehydrate',
-                                ].contains(key)
-                                ? 12
-                                : 1,
-                            keyboardType:
-                                [
-                                  'freeze',
-                                  'dry',
-                                  'extra',
-                                  'temperature',
-                                  'pressure',
-                                ].contains(key)
-                                ? TextInputType.numberWithOptions(
-                                    decimal: true,
-                                    signed: key == 'temperature',
-                                  )
-                                : null,
-                            maxLength: key == 'title' ? 100 : 12000,
-                            validator: (v) => fieldError(key, v ?? '', cycle),
-                            onSaved: (v) => values[key] = v!.trim(),
-                          ),
+                    ),
+                if (cycle)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: DropdownMenu<String>(
+                      controller: search,
+                      initialSelection: link,
+                      expandedInsets: EdgeInsets.zero,
+                      enableFilter: true,
+                      requestFocusOnTap: true,
+                      menuHeight: 260,
+                      label: const Text('Linked recipe (optional)'),
+                      hintText: 'Search recipes',
+                      leadingIcon: IconButton(
+                        tooltip: 'Clear recipe link',
+                        icon: const Icon(Icons.link_off),
+                        onPressed: () {
+                          search.clear();
+                          setState(() => link = null);
+                        },
+                      ),
+                      dropdownMenuEntries: [
+                        for (final r
+                            in ref.watch(_library).valueOrNull ?? <Recipe>[])
+                          if (!r.profileOnly)
+                            DropdownMenuEntry(value: r.id, label: r.title),
+                      ],
+                      onSelected: (id) => setState(() => link = id),
+                    ),
                   ),
                 FilledButton(
                   onPressed: busy ? null : save,

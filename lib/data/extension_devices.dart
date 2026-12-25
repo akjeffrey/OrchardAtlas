@@ -15,6 +15,7 @@ class DeviceCamera implements CameraRepository {
 }
 
 class DeviceReminders implements ReminderScheduler {
+  bool asked = false;
   @override
   Future<void> clear() => _channel.invokeMethod<void>('clear');
   static const _channel = MethodChannel('orchard_atlas/reminders');
@@ -26,6 +27,10 @@ class DeviceReminders implements ReminderScheduler {
     String orchard,
     List<Map<String, dynamic>> notifications,
   ) async {
+    if (notifications.isNotEmpty && !asked) {
+      asked = true;
+      requestPermission().catchError((_) => false);
+    }
     await _channel.invokeMethod<void>('replace', {
       'orchard': orchard,
       'notifications': notifications,

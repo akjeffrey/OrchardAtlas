@@ -102,8 +102,8 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Import as a new recipe'));
       await t.pumpAndSettle();
-      expect(find.text('Pears · Thin slices'), findsOneWidget);
-      await t.tap(find.text('Pears · Thin slices'));
+      expect(find.text('Thin slices'), findsOneWidget);
+      await t.tap(find.text('Thin slices'));
       await t.pumpAndSettle();
       expect(find.text('Planned total · 14 h 45 min'), findsOneWidget);
     },
@@ -129,11 +129,12 @@ void main() {
   testWidgets('Create a linked cycle and share the settings with its recipe', (
     t,
   ) async {
-    await setup(t, freeze: true);
-    await t.tap(find.text('Add profile'));
+    final repo = await setup(t, freeze: true);
+    await repo.putRecord(repo.place.id, RecordKind.cookbook, 'pear', {
+      'payload': recipe.withCycles([]).encode(),
+    });
     await t.pumpAndSettle();
-    await t.enterText(find.byType(TextFormField).first, 'Pears');
-    await t.tap(find.text('Save'));
+    await t.tap(find.text('Add profile'));
     await t.pumpAndSettle();
     final fields = find.byType(TextFormField);
     final inputs = ['Thin slices', '4.5', '500', '110', '10', '0.25'];
@@ -141,6 +142,18 @@ void main() {
       await t.ensureVisible(fields.at(i));
       await t.enterText(fields.at(i), v);
     }
+    final dropdown = find.byType(DropdownMenu<String>);
+    await t.ensureVisible(dropdown);
+    await t.pumpAndSettle();
+    final input = find
+        .descendant(of: dropdown, matching: find.byType(TextField))
+        .first;
+    await t.tap(input);
+    await t.pumpAndSettle();
+    await t.enterText(input, 'Pea');
+    await t.pumpAndSettle();
+    await t.tap(find.text('Pears').last);
+    await t.pumpAndSettle();
     await t.tap(find.text('Save'));
     await t.pumpAndSettle();
     expect(find.text('Planned total · 14 h 45 min'), findsOneWidget);
@@ -161,5 +174,53 @@ void main() {
     final copy = Recipe.parse('recipient', sent!.arguments['file']);
     expect(copy.title, 'Pears');
     expect(copy.cycles.single['pressure'], '500');
+  });
+
+  testWidgets('Unlinked profile saves directly with no recipe required', (
+    t,
+  ) async {
+    await setup(t, freeze: true);
+    await t.tap(find.text('Add profile'));
+    await t.pumpAndSettle();
+    final fields = find.byType(TextFormField);
+    for (final (i, v) in ['Delicate', '4', '500', '110', '12'].indexed) {
+      await t.ensureVisible(fields.at(i));
+      await t.enterText(fields.at(i), v);
+    }
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(find.text('Planned total · 16 h 0 min'), findsOneWidget);
+    final row = ProviderScope.containerOf(
+      t.element(find.byType(Cookbook, skipOffstage: false)),
+      listen: false,
+    ).read(recordsProvider(RecordKind.cookbook)).requireValue.single;
+    expect(Recipe.parse('id', row['payload']).profileOnly, isTrue);
+  });
+  testWidgets('Line items become independent cooking checkboxes', (t) async {
+    await setup(t);
+    await t.tap(find.text('Add recipe'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextFormField).first, 'Bread');
+    await t.ensureVisible(find.text('Add ingredient'));
+    await t.tap(find.text('Add ingredient'));
+    await t.pumpAndSettle();
+    for (final (i, v) in ['Flour', 'Water', 'Mix'].indexed) {
+      final field = find.byType(TextFormField).at(i + 4);
+      await t.ensureVisible(field);
+      await t.enterText(field, v);
+    }
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Cooking mode'));
+    await t.pumpAndSettle();
+    expect(find.byType(CheckboxListTile), findsNWidgets(3));
+    await t.tap(find.text('Flour'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('1. Mix'));
+    await t.pumpAndSettle();
+    expect(find.text('2 / 3'), findsOneWidget);
+    await t.tap(find.text('Reset'));
+    await t.pumpAndSettle();
+    expect(find.text('0 / 3'), findsOneWidget);
   });
 }

@@ -1,3 +1,5 @@
+import 'dough_settings.dart';
+import '../application/extensions.dart';
 import 'assistant_settings_screen.dart';
 import 'task_calendar_screen.dart';
 
@@ -30,6 +32,39 @@ class SettingsScreen extends StatelessWidget {
               builder: (_) => const AssistantSettingsScreen(),
             ),
           ),
+        ),
+        ListTile(
+          leading: const Icon(Icons.bakery_dining),
+          title: const Text('Sourdough'),
+          subtitle: const Text('Ingredients and rest times'),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(builder: (_) => const DoughSettings()),
+          ),
+        ),
+        ListTile(
+          leading: const Icon(Icons.notifications_active_outlined),
+          title: const Text('Enable phone reminders'),
+          subtitle: const Text(
+            'Tasks and projects at 9 AM · Sourdough at each planned step',
+          ),
+          onTap: () async {
+            final granted = await ProviderScope.containerOf(
+              context,
+              listen: false,
+            ).read(reminderSchedulerProvider).requestPermission();
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    granted
+                        ? 'Notifications allowed. Check pop-up settings on your phone.'
+                        : 'Allow notifications in phone settings.',
+                  ),
+                ),
+              );
+            }
+          },
         ),
         ListTile(
           leading: const Icon(Icons.event),
