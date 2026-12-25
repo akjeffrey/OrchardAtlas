@@ -19,6 +19,7 @@ class PhotoChannel(private val activity: MainActivity) : MethodChannel.MethodCal
         if (call.method != "capture") { result.notImplemented(); return }
         if (pending != null) { result.error("busy", "Photo picker already open", null); return }
         pending = result
+        val recipe = call.argument<Boolean>("recipe") == true
         try {
             val intent = if (call.argument<Boolean>("camera") == true) {
                 val file = File.createTempFile("orchard-photo-", ".jpg", activity.cacheDir)
@@ -60,7 +61,7 @@ class PhotoChannel(private val activity: MainActivity) : MethodChannel.MethodCal
                     if(bytes.size>budget) error("Image too large")
                     return bytes
                 }
-                val image=encode(1280,512*1024);val thumbnail=encode(160,32*1024)
+                val image=if(recipe) encode(900,192*1024) else encode(1280,512*1024);val thumbnail=encode(160,32*1024)
                 bitmap.recycle();file?.delete()
                 activity.runOnUiThread { reply.success(mapOf("image" to image,"thumbnail" to thumbnail)) }
             } catch (_: Exception) { file?.delete();activity.runOnUiThread { reply.error("photo_failed","Could not read this image. Choose another photo.",null) } }

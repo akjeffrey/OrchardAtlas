@@ -1,3 +1,4 @@
+import 'cookbook.dart';
 import 'sourdough_screen.dart';
 import 'projects_screen.dart';
 import 'assistant_screen.dart';
@@ -148,7 +149,7 @@ class _MapState extends ConsumerState<MapScreen>
         );
       }
     }
-    tabs = TabController(length: 7, vsync: this)
+    tabs = TabController(length: 9, vsync: this)
       ..addListener(() {
         if (tabs.index != 0) controller = null;
         if (mounted) setState(() {});
@@ -588,10 +589,13 @@ class _MapState extends ConsumerState<MapScreen>
                     Tab(text: 'Projects'),
                     Tab(text: 'AI Assistant'),
                     Tab(text: 'Sourdough'),
+                    Tab(text: 'Recipes'),
+                    Tab(text: 'Freeze Dry'),
                   ],
                 ),
         ),
-        floatingActionButton: drawing != null || tabs.index == 5
+        floatingActionButton:
+            drawing != null || tabs.index == 5 || tabs.index >= 7
             ? null
             : FloatingActionButton.extended(
                 onPressed: place.hasValue && !ref.watch(viewOnlyOrchardProvider)
@@ -618,7 +622,9 @@ class _MapState extends ConsumerState<MapScreen>
                       : 'Add Plant',
                 ),
               ),
-        body: tabs.index == 6
+        body: tabs.index >= 7
+            ? Cookbook(freeze: tabs.index == 8, key: ValueKey(tabs.index))
+            : tabs.index == 6
             ? const SourdoughPane()
             : tabs.index == 5
             ? const AssistantPane()

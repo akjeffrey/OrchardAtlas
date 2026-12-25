@@ -12,16 +12,19 @@ import android.view.WindowInsetsController
 import java.util.Locale
 
 class MainActivity : FlutterActivity() {
+    private val recipes by lazy { RecipeChannel(this) }
     private val taskMediaChannel by lazy { TaskMediaChannel(this) }
     private val assistantChannel by lazy { AssistantChannel(this) }
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
         assistantChannel.capture(intent)
+        recipes.capture(intent)
     }
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         assistantChannel.capture(intent)
+        recipes.capture(intent)
     }
     private lateinit var photoChannel: PhotoChannel
     private lateinit var reminderChannel: ReminderChannel
@@ -29,6 +32,7 @@ class MainActivity : FlutterActivity() {
     private lateinit var backupChannel: BackupChannel
     @Deprecated("Used by Android document providers on supported trial phones")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        if (recipes.result(requestCode,resultCode,data)) return
         if (::photoChannel.isInitialized && photoChannel.onActivityResult(requestCode,resultCode,data)) return
         if (::backupChannel.isInitialized && backupChannel.onActivityResult(requestCode, resultCode, data)) return
         super.onActivityResult(requestCode, resultCode, data)
@@ -65,6 +69,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "orchard_atlas/recipes").setMethodCallHandler(recipes)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "orchard_atlas/task_media").setMethodCallHandler { call, result -> taskMediaChannel.handle(call, result) }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "orchard_atlas/assistant").setMethodCallHandler { call, result -> assistantChannel.handle(call, result) }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "orchard_atlas/share").setMethodCallHandler { call, result ->

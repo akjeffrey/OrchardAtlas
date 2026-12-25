@@ -211,6 +211,15 @@ service cloud.firestore {
         && text(request.resource.data.name) && request.resource.data.createdAt is timestamp;
       allow update: if owner(propertyId) && text(request.resource.data.name) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']);
       allow delete: if false;
+      match /cookbook/{recipeId} {
+        function validRecipe(d) {
+          return d.keys().hasOnly(["id","payload"]) && d.id == recipeId
+            && d.payload is string && d.payload.size() <= 940000;
+        }
+        allow read: if reader(propertyId);
+        allow create, update: if writer(propertyId) && uuid(recipeId) && validRecipe(request.resource.data);
+        allow delete: if writer(propertyId);
+      }
       match /sourdough/{starterId} {
         function starter(d) {
           return d.keys().hasOnly(["id","name","fridge","fed","bakes","previous","notes","peakHours"])
