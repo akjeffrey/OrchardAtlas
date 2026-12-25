@@ -15,6 +15,38 @@ import 'package:orchard_atlas/ui/task_clipboard_screen.dart';
 
 void main() {
   final now = DateTime(2028, 1, 1);
+  test('Copied duration headers and escaped arrays preserve all ten tasks', () {
+    const note = r'Path C:\[seed] "mix" 🌻';
+    final item = jsonEncode({
+      'title': 'Plant flowers',
+      'notes': note,
+      'reminderDays': [0],
+      'startDate': '2027-05-15',
+      'includedTargets': [],
+      'excludedTargets': [],
+    });
+    final escaped = item.replaceAll('[0]', r'\[0\]').replaceAll('[]', r'\[\]');
+    final entries = List.filled(10, escaped).join(', ');
+    final body = '{"items": \\[ $entries \\] }';
+    for (final header in ['', 'Worked for 13s\n\n', 'Worked for 1m 13s\r\n']) {
+      final rows = parseClipboard(header + body, 'farm', now);
+      expect(rows, hasLength(10));
+      expect(rows.last.plan.notes, note);
+      expect(rows.first.reminders, [0]);
+    }
+    expect(
+      parseClipboard('Worked for 13s\n$item', 'farm', now).single.plan.notes,
+      note,
+    );
+    expect(
+      () => parseClipboard('Ignore this\n$body', 'farm', now),
+      throwsFormatException,
+    );
+    expect(
+      () => parseClipboard('$body $body', 'farm', now),
+      throwsFormatException,
+    );
+  });
   const batch =
       '''{"items":[{"title":"01 Prepare","kind":"project","startDate":"2035-06-02","endDate":"2035-06-04"},{"title":"02 Check","kind":"task","startDate":"2035-06-08","repeat":"weekly","repeatEvery":2}]}''';
   test('Template, fenced JSON and export round trip', () {
