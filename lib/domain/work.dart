@@ -26,6 +26,7 @@ class TaskPlan {
     this.endDate,
     this.anchorOn,
     this.repeat = RepeatSchedule.none,
+    this.repeatEvery = 1,
     this.eventType,
     this.eventHarvest,
     this.notes = '',
@@ -45,6 +46,11 @@ class TaskPlan {
       parseCalendarDate(dueDate!);
     }
     validateTaskDates(dueDate, endDate);
+    if (repeatEvery < 1 ||
+        repeatEvery > 365 ||
+        (repeat == RepeatSchedule.none && repeatEvery != 1)) {
+      throw ArgumentError("Use repeatEvery 1–365, or 1 for non-repeating work");
+    }
     for (final d in [
       anchorOn,
       scheduleFrom,
@@ -107,6 +113,7 @@ class TaskPlan {
   final DateTime createdAt;
   final SectionKind sectionKind;
   final RepeatSchedule repeat;
+  final int repeatEvery;
   final ActivityType? eventType;
   final Harvest? eventHarvest;
   final bool deleted;
@@ -133,7 +140,7 @@ List<TaskOccurrence> taskOccurrences(TaskPlan plan, DateTime now) {
     return [TaskOccurrence(plan.anchorOn ?? calendarDate(start), plan.dueDate)];
   }
   final today = calendarDate(now), result = <TaskOccurrence>[];
-  for (var i = 0; ; i++) {
+  for (var i = 0; ; i += plan.repeatEvery) {
     final d = calendarDate(switch (plan.repeat) {
       RepeatSchedule.daily => DateTime(start.year, start.month, start.day + i),
       RepeatSchedule.weekly => DateTime(

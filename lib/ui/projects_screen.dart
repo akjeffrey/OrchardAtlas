@@ -1,3 +1,5 @@
+import 'task_clipboard_screen.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -53,6 +55,7 @@ class ProjectsPane extends ConsumerWidget {
         .toList();
     return Column(
       children: [
+        const PlannerButton(projects: true),
         if (!showCompleted)
           ListTile(
             leading: const Icon(Icons.task_alt),

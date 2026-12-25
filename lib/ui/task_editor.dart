@@ -1,3 +1,4 @@
+import '../domain/task_clipboard.dart';
 import '../domain/task_projects.dart';
 import 'task_project_widgets.dart';
 
@@ -308,6 +309,7 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
               });
             },
           ),
+          Text(cadence(initial!)),
           TaskScheduleFields(
             start: due,
             end: end,

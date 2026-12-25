@@ -180,10 +180,12 @@ service cloud.firestore {
     }
     function validPlan(d,propertyId) {
       return d.keys().hasAll(['schemaVersion','title','target','createdAt','notes','repeat'])
-        && d.keys().hasOnly(['schemaVersion','title','target','createdAt','notes','repeat','itemId','sectionId','cropId','taxonId','sectionKind','dueDate','eventType','eventHarvest','anchorOn','endDate','deleted','includedTargets','excludedTargets','legacyIds','scheduleId','scheduleFrom','currentKey','generateFrom'])
+        && d.keys().hasOnly(['schemaVersion','title','target','createdAt','notes','repeat','repeatEvery','itemId','sectionId','cropId','taxonId','sectionKind','dueDate','eventType','eventHarvest','anchorOn','endDate','deleted','includedTargets','excludedTargets','legacyIds','scheduleId','scheduleFrom','currentKey','generateFrom'])
         && d.schemaVersion==1 && text(d.title) && d.notes is string && d.notes.size()<=10000 && d.createdAt is timestamp
         && d.target in ['plant','plants','section','sections','crop','crops','property','manual']
         && d.repeat in ['none','daily','weekly','monthly','yearly']
+        && d.get('repeatEvery',1) is int && d.get('repeatEvery',1)>=1 && d.get('repeatEvery',1)<=365
+        && (d.repeat!='none' || d.get('repeatEvery',1)==1)
         && d.get('deleted',false) is bool
         && targetKeys(d.get('includedTargets',[])) && targetKeys(d.get('excludedTargets',[])) && legacyKeys(d.get('legacyIds',[]))
         && (d.get('generateFrom',null)==null || date(d.generateFrom))

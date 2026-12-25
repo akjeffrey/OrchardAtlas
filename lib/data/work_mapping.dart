@@ -24,6 +24,7 @@ class WorkMapping {
     'dueDate': p.dueDate,
     'endDate': p.endDate,
     'repeat': p.repeat.name,
+    if (p.repeatEvery != 1) 'repeatEvery': p.repeatEvery,
     if (p.anchorOn != null) 'anchorOn': p.anchorOn,
     'eventType': p.eventType?.name,
     'eventHarvest': p.eventHarvest == null
@@ -64,6 +65,7 @@ class WorkMapping {
     endDate: d['endDate'] as String?,
     anchorOn: d['anchorOn'] as String?,
     repeat: RepeatSchedule.values.byName(d['repeat'] as String? ?? 'none'),
+    repeatEvery: d['repeatEvery'] as int? ?? 1,
     eventType: d['eventType'] == null
         ? null
         : ActivityType.values.byName(d['eventType'] as String),

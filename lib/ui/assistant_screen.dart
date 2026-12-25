@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'task_clipboard_screen.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -235,6 +239,35 @@ class _AssistantPaneState extends ConsumerState<AssistantPane> {
             padding: const EdgeInsets.symmetric(vertical: 16),
             child: SelectableText(currentReply.message),
           ),
+          if (currentReply.tasks.length > 1 &&
+              ref.watch(canEditOrchardProvider))
+            OutlinedButton.icon(
+              icon: const Icon(Icons.checklist),
+              label: const Text('Review as a batch'),
+              onPressed: () {
+                final items = [
+                  for (final (index, t) in currentReply.tasks.indexed)
+                    if (!reviewed.contains(index))
+                      {
+                        'title': t.title,
+                        'notes': widget.source == null
+                            ? t.notes
+                            : '${t.notes}\nSource: ${widget.source!.url}',
+                        'startDate': t.startDate,
+                        'endDate': t.endDate,
+                        'repeat': t.repeat.name,
+                        'taxonId': t.taxonId,
+                        'target': t.taxonId == null ? 'property' : 'plants',
+                        'eventType': t.eventType?.name,
+                      },
+                ];
+                openTaskClipboard(
+                  context,
+                  initial: const JsonEncoder.withIndent('  ')
+                      .convert({'items': items}),
+                );
+              },
+            ),
           for (var i = 0; i < currentReply.tasks.length; i++)
             Card(
               child: ListTile(

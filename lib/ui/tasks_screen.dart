@@ -1,3 +1,4 @@
+import 'task_clipboard_screen.dart';
 import '../application/task_projects.dart';
 import '../domain/task_projects.dart';
 import 'task_project_widgets.dart';
@@ -591,12 +592,18 @@ class _TasksState extends ConsumerState<TasksPane> {
           ],
         ),
       ),
-      TextButton.icon(
-        onPressed: ref.watch(viewOnlyOrchardProvider)
-            ? null
-            : () => context.push('/tasks/new', extra: widget.itemId),
-        icon: const Icon(Icons.add_task),
-        label: const Text('Add task'),
+      Wrap(
+        alignment: WrapAlignment.center,
+        children: [
+          TextButton.icon(
+            onPressed: ref.watch(viewOnlyOrchardProvider)
+                ? null
+                : () => context.push('/tasks/new', extra: widget.itemId),
+            icon: const Icon(Icons.add_task),
+            label: const Text('Add task'),
+          ),
+          const PlannerButton(),
+        ],
       ),
       const Text(
         'Use Edit task & reminders to enable notifications for a task or group.',
@@ -844,6 +851,7 @@ class _TaskFormState extends ConsumerState<TaskFormScreen> {
   bool busy = false;
   late TaskAppearance appearance;
   RepeatSchedule repeat = RepeatSchedule.none;
+  String repeatEvery = '1';
   ActivityType? eventType;
   HarvestUnit eventUnit = HarvestUnit.kg;
   final eventQuantity = TextEditingController();
@@ -957,6 +965,9 @@ class _TaskFormState extends ConsumerState<TaskFormScreen> {
           dueDate: dueDate == null ? null : calendarDate(dueDate!),
           endDate: endDate,
           repeat: repeat,
+          repeatEvery: repeat == RepeatSchedule.none
+              ? 1
+              : int.tryParse(repeatEvery) ?? 0,
           eventType: eventType,
           eventHarvest: eventType == ActivityType.harvest
               ? Harvest(double.parse(eventQuantity.text), eventUnit)
@@ -1059,7 +1070,24 @@ class _TaskFormState extends ConsumerState<TaskFormScreen> {
             ? null
             : sectionDescendants(scopeSection, sections);
     return Scaffold(
-      appBar: AppBar(title: const Text('Add task')),
+      appBar: AppBar(
+        title: const Text('Add task'),
+        actions: [
+          TextButton.icon(
+            icon: const Icon(Icons.content_paste_go),
+            label: const Text('GPT template'),
+            onPressed: () async {
+              final created = await openTaskClipboard(
+                context,
+                projects: appearance.isProject,
+              );
+              if (created == true && context.mounted) {
+                Navigator.pop(context, true);
+              }
+            },
+          ),
+        ],
+      ),
       body: plants.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => ErrorPanel(e),
@@ -1175,6 +1203,22 @@ class _TaskFormState extends ConsumerState<TaskFormScreen> {
                 ],
                 onChanged: (r) => setState(() => repeat = r!),
               ),
+              if (repeat != RepeatSchedule.none)
+                TextFormField(
+                  initialValue: repeatEvery,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: 'Repeat every (1–365)',
+                    suffixText: switch (repeat) {
+                      RepeatSchedule.daily => 'days',
+                      RepeatSchedule.weekly => 'weeks',
+                      RepeatSchedule.monthly => 'months',
+                      RepeatSchedule.yearly => 'years',
+                      _ => '',
+                    },
+                  ),
+                  onChanged: (v) => repeatEvery = v,
+                ),
               DropdownButtonFormField<String>(
                 initialValue: eventType?.name ?? '',
                 decoration: const InputDecoration(

@@ -80,6 +80,7 @@ TaskPlan editPlan(
         old.anchorOn ??
         (old.repeat == RepeatSchedule.none ? oldCurrent.key : null),
     repeat: old.repeat,
+    repeatEvery: old.repeatEvery,
     eventType: eventType,
     eventHarvest: eventHarvest,
     includedTargets: includedTargets ?? old.includedTargets,
@@ -103,6 +104,7 @@ TaskPlan editPlan(
     endDate: draft.endDate,
     anchorOn: draft.anchorOn,
     repeat: draft.repeat,
+    repeatEvery: draft.repeatEvery,
     eventType: draft.eventType,
     eventHarvest: draft.eventHarvest,
     includedTargets: draft.includedTargets,
@@ -168,6 +170,7 @@ TaskPlan deletedTaskPlan(TaskPlan p) => TaskPlan(
   endDate: p.endDate,
   anchorOn: p.anchorOn,
   repeat: p.repeat,
+  repeatEvery: p.repeatEvery,
   sectionKind: p.sectionKind,
   eventType: p.eventType,
   eventHarvest: p.eventHarvest,
