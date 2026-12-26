@@ -14,6 +14,11 @@ import '../domain/cookbook.dart';
 import 'orchard_theme.dart';
 import 'common.dart';
 
+import '../domain/recipe_clipboard.dart';
+import '../data/recipe_photo.dart';
+
+part 'recipe_import.dart';
+
 const _kind = RecordKind.cookbook;
 const _device = MethodChannel('orchard_atlas/recipes');
 final _library = Provider.autoDispose(
@@ -214,6 +219,22 @@ class _CookbookState extends ConsumerState<Cookbook> {
                         icon: const Icon(Icons.file_download_outlined),
                         label: const Text('Import'),
                       ),
+                      if (!freeze)
+                        OutlinedButton.icon(
+                          icon: const Icon(Icons.content_paste),
+                          label: const Text('GPT recipe'),
+                          onPressed: () async {
+                            final saved = await Navigator.push<Recipe>(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const _RecipeImport(),
+                              ),
+                            );
+                            if (saved != null && context.mounted) {
+                              await _open(context, saved);
+                            }
+                          },
+                        ),
                     ],
                   ),
                 const SizedBox(height: 12),
@@ -415,7 +436,29 @@ class _DetailsState extends ConsumerState<_Details> {
                         padding: const EdgeInsets.fromLTRB(0, 12, 10, 12),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(12),
-                          child: _image(photo, height: 200),
+                          child: InkWell(
+                            onTap: () => showDialog<void>(
+                              context: context,
+                              builder: (dialog) => Dialog.fullscreen(
+                                child: Scaffold(
+                                  appBar: AppBar(title: Text(r.title)),
+                                  body: InteractiveViewer(
+                                    maxScale: 6,
+                                    child: Center(
+                                      child: Image.memory(
+                                        base64Decode(photo),
+                                        fit: BoxFit.contain,
+                                        errorBuilder: (_, _, _) => const Icon(
+                                          Icons.broken_image_outlined,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            child: _image(photo, height: 200),
+                          ),
                         ),
                       ),
                   ],
@@ -531,16 +574,9 @@ List<Widget> _sections(BuildContext context, Fields data, Fields labels) => [
       else if (key == 'links')
         for (final url
             in data[key]!.split('\n').map((e) => e.trim()).where(webLink))
-          TextButton(
-            onPressed: () async {
-              try {
-                await _device.invokeMethod('link', {'url': url});
-              } catch (_) {
-                if (context.mounted) _message(context, 'Could not open link');
-              }
-            },
-            child: Text(url),
-          )
+          _recipeLink(context, url)
+      else if (key == 'notes')
+        ..._linkedNotes(context, data[key]!)
       else
         SelectableText(
           '${data[key]}${key == "temperature" ? data["unit"] : ""}',

@@ -39,16 +39,25 @@ import UniformTypeIdentifiers
       self?.assistantStorage.handle(call, result: result)
     }
     let shareChannel = FlutterMethodChannel(name: "orchard_atlas/share", binaryMessenger: registrar.messenger())
-    shareChannel.setMethodCallHandler { call, result in
-      guard call.method == "shareText" else { result(FlutterMethodNotImplemented); return }
+    let recipeChannel = FlutterMethodChannel(name: "orchard_atlas/recipes", binaryMessenger: registrar.messenger())
+    let shareHandler: FlutterMethodCallHandler = { call, result in
+      if call.method == "link" {
+        OrchardTaskMedia.handle(call, result: result)
+        return
+      }
+      guard call.method == "shareText" || call.method == "share" else { result(FlutterMethodNotImplemented); return }
       guard let args = call.arguments as? [String: Any], let text = args["text"] as? String,
-        !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, text.count <= 10000 else {
+        !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, text.count <= (call.method == "share" ? 100000 : 10000) else {
         result(FlutterError(code: "invalid_share", message: "Invalid find summary", details: nil)); return
       }
       let roots = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap { $0.windows }.filter { $0.isKeyWindow }
       guard var presenter = roots.first?.rootViewController else { result(FlutterError(code: "share_unavailable", message: "Cannot open sharing", details: nil)); return }
       while let next = presenter.presentedViewController { presenter = next }
-      let sheet = UIActivityViewController(activityItems: [text], applicationActivities: nil)
+      var items: [Any] = [text]
+      for photo in (args["photos"] as? [String] ?? []).prefix(3) {
+        if let data = Data(base64Encoded: photo), let image = UIImage(data:data) { items.append(image) }
+      }
+      let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
       if let popover = sheet.popoverPresentationController {
         popover.sourceView = presenter.view
         popover.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 1, height: 1)
@@ -56,11 +65,22 @@ import UniformTypeIdentifiers
       }
       presenter.present(sheet, animated: true) { result(nil) }
     }
+    shareChannel.setMethodCallHandler(shareHandler)
+    recipeChannel.setMethodCallHandler(shareHandler)
     let photoChannel = FlutterMethodChannel(name: "orchard_atlas/photos", binaryMessenger: registrar.messenger())
     photoChannel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "recipeJpeg" {
+        guard let bytes = call.arguments as? FlutterStandardTypedData,
+              let original = UIImage(data: bytes.data),
+              original.size.width * original.size.height <= 32000000,
+              let jpeg = OrchardPhotoPicker.encode(original, 900, budget:192*1024)
+        else { result(FlutterError(code:"photo_failed",message:"Invalid photo",details:nil)); return }
+        result(FlutterStandardTypedData(bytes:jpeg))
+        return
+      }
       guard call.method == "capture", let self = self else { result(FlutterMethodNotImplemented); return }
       let args = call.arguments as? [String: Any]
-      self.photoPicker.open(camera: args?["camera"] as? Bool ?? false, result: result)
+      self.photoPicker.open(recipe: args?["recipe"] as? Bool ?? false, camera: args?["camera"] as? Bool ?? false, result: result)
     }
     let calendarChannel = FlutterMethodChannel(name: "orchard_atlas/calendar", binaryMessenger: registrar.messenger())
     calendarChannel.setMethodCallHandler { [weak self] call, result in
@@ -215,13 +235,25 @@ private final class OrchardIconPicker: NSObject, UIDocumentPickerDelegate {
 
 private final class OrchardPhotoPicker: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
   private var pending: FlutterResult?
-  func open(camera: Bool, result: @escaping FlutterResult) {
+  static func encode(_ original: UIImage, _ side: CGFloat, budget: Int) -> Data? {
+      let ratio = min(1, side / max(original.size.width, original.size.height))
+      let size = CGSize(width: max(1,original.size.width*ratio), height: max(1,original.size.height*ratio))
+      let format = UIGraphicsImageRendererFormat(); format.scale = 1
+      let image = UIGraphicsImageRenderer(size: size, format: format).image { _ in original.draw(in: CGRect(origin: .zero, size: size)) }
+      for quality in stride(from: 0.85, through: 0.25, by: -0.1) {
+        if let data = image.jpegData(compressionQuality: quality), data.count <= budget { return data }
+      }
+      return nil
+    }
+  private var recipe = false
+  func open(recipe: Bool, camera: Bool, result: @escaping FlutterResult) {
     guard pending == nil else { result(FlutterError(code: "busy", message: "Photo picker already open", details: nil)); return }
     let source: UIImagePickerController.SourceType = camera ? .camera : .photoLibrary
     guard UIImagePickerController.isSourceTypeAvailable(source) else { result(FlutterError(code: "unavailable", message: "Camera or gallery unavailable", details: nil)); return }
     let roots = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap { $0.windows }.filter { $0.isKeyWindow }
     guard var presenter = roots.first?.rootViewController else { result(FlutterError(code: "unavailable", message: "Cannot open photo picker", details: nil)); return }
     while let next = presenter.presentedViewController { presenter = next }
+    self.recipe = recipe
     pending = result
     let picker = UIImagePickerController(); picker.sourceType = source; picker.delegate = self
     presenter.present(picker, animated: true)
@@ -232,17 +264,7 @@ private final class OrchardPhotoPicker: NSObject, UIImagePickerControllerDelegat
   func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
     let reply = pending; pending = nil
     guard let original = info[.originalImage] as? UIImage else { picker.dismiss(animated: true); reply?(FlutterError(code: "photo_failed", message: "Invalid photo", details: nil)); return }
-    func encode(_ side: CGFloat, budget: Int) -> Data? {
-      let ratio = min(1, side / max(original.size.width, original.size.height))
-      let size = CGSize(width: max(1,original.size.width*ratio), height: max(1,original.size.height*ratio))
-      let format = UIGraphicsImageRendererFormat(); format.scale = 1
-      let image = UIGraphicsImageRenderer(size: size, format: format).image { _ in original.draw(in: CGRect(origin: .zero, size: size)) }
-      for quality in stride(from: 0.85, through: 0.25, by: -0.1) {
-        if let data = image.jpegData(compressionQuality: quality), data.count <= budget { return data }
-      }
-      return nil
-    }
-    guard let image = encode(1280,budget:512*1024), let thumbnail = encode(160,budget:32*1024) else {
+    guard let image = Self.encode(original, recipe ? 900 : 1280,budget:(recipe ? 192 : 512)*1024), let thumbnail = Self.encode(original,160,budget:32*1024) else {
       picker.dismiss(animated:true); reply?(FlutterError(code:"photo_failed",message:"Photo too large",details:nil)); return
     }
     picker.dismiss(animated: true) { reply?(["image":FlutterStandardTypedData(bytes:image),"thumbnail":FlutterStandardTypedData(bytes:thumbnail)]) }
@@ -409,7 +431,7 @@ private final class OrchardAssistantStorage {
 
 private enum OrchardTaskMedia {
   static func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
-    if call.method == "open" {
+    if call.method == "open" || call.method == "link" {
       guard let args = call.arguments as? [String: Any], let text = args["url"] as? String,
         let url = URL(string: text), ["http", "https"].contains(url.scheme ?? ""), url.host != nil, url.user == nil, url.password == nil else {
         result(FlutterError(code: "task_link", message: "Invalid task link", details: nil)); return

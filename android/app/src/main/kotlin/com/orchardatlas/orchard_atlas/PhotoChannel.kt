@@ -16,7 +16,36 @@ class PhotoChannel(private val activity: MainActivity) : MethodChannel.MethodCal
     private var pending: MethodChannel.Result? = null
     private var pendingRecipe = false
     private var cameraFile: File? = null
+    private fun encode(bitmap: Bitmap, maxSide: Int, budget: Int): ByteArray {
+        val ratio = minOf(1.0, maxSide.toDouble() / maxOf(bitmap.width, bitmap.height))
+        val scaled = Bitmap.createScaledBitmap(bitmap, maxOf(1,(bitmap.width*ratio).toInt()), maxOf(1,(bitmap.height*ratio).toInt()), true)
+        var quality = 85
+        var bytes: ByteArray
+        do { val stream=ByteArrayOutputStream(); scaled.compress(Bitmap.CompressFormat.JPEG,quality,stream); bytes=stream.toByteArray();quality-=10 } while(bytes.size>budget && quality>=25)
+        if (scaled !== bitmap) scaled.recycle()
+        if(bytes.size>budget) error("Image too large")
+        return bytes
+    }
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        if (call.method == "recipeJpeg") {
+            Thread {
+                try {
+                    val data = call.arguments as ByteArray
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeByteArray(data, 0, data.size, bounds)
+                    require(bounds.outWidth > 0 && bounds.outHeight > 0)
+                    bounds.inSampleSize = 1
+                    while (maxOf(bounds.outWidth, bounds.outHeight) / bounds.inSampleSize > 1600) bounds.inSampleSize *= 2
+                    bounds.inJustDecodeBounds = false
+                    val bitmap = BitmapFactory.decodeByteArray(data, 0, data.size, bounds) ?: error("Invalid photo")
+                    val image = try { encode(bitmap, 900, 192*1024) } finally { bitmap.recycle() }
+                    activity.runOnUiThread { result.success(image) }
+                } catch (_: Exception) {
+                    activity.runOnUiThread { result.error("photo_failed", "Invalid photo", null) }
+                }
+            }.start()
+            return
+        }
         if (call.method != "capture") { result.notImplemented(); return }
         if (pending != null) { result.error("busy", "Photo picker already open", null); return }
         pending = result
@@ -54,17 +83,7 @@ class PhotoChannel(private val activity: MainActivity) : MethodChannel.MethodCal
                 while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize > 1600) options.inSampleSize *= 2
                 options.inJustDecodeBounds = false
                 val bitmap = activity.contentResolver.openInputStream(uri).use { BitmapFactory.decodeStream(it, null, options) } ?: error("Invalid image")
-                fun encode(maxSide: Int, budget: Int): ByteArray {
-                    val ratio = minOf(1.0, maxSide.toDouble() / maxOf(bitmap.width, bitmap.height))
-                    val scaled = Bitmap.createScaledBitmap(bitmap, maxOf(1,(bitmap.width*ratio).toInt()), maxOf(1,(bitmap.height*ratio).toInt()), true)
-                    var quality = 85
-                    var bytes: ByteArray
-                    do { val stream=ByteArrayOutputStream(); scaled.compress(Bitmap.CompressFormat.JPEG,quality,stream); bytes=stream.toByteArray();quality-=10 } while(bytes.size>budget && quality>=25)
-                    if (scaled !== bitmap) scaled.recycle()
-                    if(bytes.size>budget) error("Image too large")
-                    return bytes
-                }
-                val image=if(recipe) encode(900,192*1024) else encode(1280,512*1024);val thumbnail=encode(160,32*1024)
+                val image=if(recipe) encode(bitmap,900,192*1024) else encode(bitmap,1280,512*1024);val thumbnail=encode(bitmap,160,32*1024)
                 bitmap.recycle();file?.delete()
                 activity.runOnUiThread { reply.success(mapOf("image" to image,"thumbnail" to thumbnail)) }
             } catch (_: Exception) { file?.delete();activity.runOnUiThread { reply.error("photo_failed","Could not read this image. Choose another photo.",null) } }
